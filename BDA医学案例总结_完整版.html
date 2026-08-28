@@ -1,0 +1,3973 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>贝叶斯数据分析（第三版）医学案例总结</title>
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(', '\\)'], ['$', '$']], displayMath: [['\\[', '\\]'], ['$$', '$$']] },
+  options: { skipHtmlTags: ['script','noscript','style','textarea','pre','code'] }
+};
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+<style>
+:root{--ink:#172033;--muted:#667085;--line:#d9e0e8;--paper:#fff;--bg:#f4f7fa;--accent:#245ea8;--accent2:#087f6d;--code:#f1f4f8}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.78}
+main{max-width:1050px;margin:auto;background:var(--paper);padding:48px 72px;box-shadow:0 0 30px #17203312}.cover{padding:32px 0 42px;border-bottom:2px solid var(--line)}
+.eyebrow,.batch-label{color:var(--accent2);font-weight:700;letter-spacing:.12em;font-size:.78rem}.cover h1{font-size:2.5rem;line-height:1.25;margin:.5rem 0 1rem}.cover p{color:var(--muted);font-size:1.08rem}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:10px 22px;padding:30px 0}nav a{display:flex;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;color:var(--ink);text-decoration:none}nav a:hover{border-color:var(--accent);color:var(--accent)}nav span{font-family:ui-monospace,monospace;color:var(--accent)}
+.notice{background:#eef7ff;border-left:4px solid var(--accent);padding:14px 18px;margin:0 0 40px}.batch{padding:50px 0;border-top:1px solid var(--line)}
+h1{font-size:2rem}h2{font-size:1.55rem;margin-top:2.2em;border-bottom:1px solid var(--line);padding-bottom:.35em}h3{font-size:1.2rem;margin-top:1.8em}h4{font-size:1.05rem}a{color:var(--accent)}
+table{border-collapse:collapse;width:100%;display:block;overflow-x:auto;margin:1.3rem 0}th,td{border:1px solid var(--line);padding:9px 12px;vertical-align:top}th{background:#edf3f9;text-align:left}
+blockquote{margin:1.2rem 0;padding:.5rem 1rem;border-left:4px solid #9fb8d4;background:#f7f9fc;color:#3f4b5e}code{font-family:"Cascadia Code",Consolas,monospace;background:var(--code);padding:.12em .32em;border-radius:4px}pre{background:#172033;color:#edf3f9;padding:18px;overflow:auto;border-radius:8px;line-height:1.55}pre code{background:transparent;padding:0;color:inherit}
+.math-display{overflow-x:auto;margin:1.2rem 0;text-align:center}.math-inline{white-space:nowrap}.back{text-align:right;margin-top:3rem;color:var(--muted)}
+@media(max-width:760px){main{padding:25px 18px}.cover h1{font-size:1.85rem}nav{grid-template-columns:1fr}h1{font-size:1.65rem}h2{font-size:1.35rem}}
+@media print{body{background:#fff}main{box-shadow:none;max-width:none;padding:0}nav,.back{display:none}.batch{page-break-before:always}}
+</style>
+</head>
+<body><main id="top">
+<header class="cover"><div class="eyebrow">BAYESIAN DATA ANALYSIS · MEDICAL GUIDE</div><h1>《贝叶斯数据分析（第三版）》<br>医学案例总结</h1><p>八批案例合并阅读版：背景、模型、实现、诊断、结果解读与医学论文报告模板。</p></header>
+<nav aria-label="批次目录"><a href="#batch-1"><span>01</span>基础贝叶斯推断</a>
+<a href="#batch-2"><span>02</span>多参数模型与剂量反应</a>
+<a href="#batch-3"><span>03</span>层次模型与Meta分析</a>
+<a href="#batch-4"><span>04</span>模型检查与模型比较</a>
+<a href="#batch-5"><span>05</span>决策分析与临床决策</a>
+<a href="#batch-6"><span>06</span>MCMC与计算诊断</a>
+<a href="#batch-7"><span>07</span>回归与缺失数据</a>
+<a href="#batch-8"><span>08</span>稳健非线性与高级模型</a></nav>
+<div class="notice"><strong>公式显示说明：</strong>本页面使用 MathJax 渲染公式。首次打开需连接互联网；若公式短暂显示为代码，请等待数秒。</div>
+<section class="batch" id="batch-1"><div class="batch-label">第 1 批</div><h1>《贝叶斯数据分析（第三版）》医学案例总结：第一批——基础贝叶斯推断</h1>
+<blockquote>
+<p>面向医学初学者。原书核对范围：第1章例1.7（PDF第31–34页，书页16–19）及第2章式(2.14)–(2.18)、哮喘例与例2.7（PDF第58–66页，书页43–51）。Gamma 分布均采用原书的 <strong>shape–rate</strong> 参数化：若 <span class="math-inline">\(\theta\sim\mathrm{Gamma}(\alpha,\beta)\)</span>，则均值为 <span class="math-inline">\(\alpha/\beta\)</span>。</p>
+</blockquote>
+<h2>先看懂三个案例的主线</h2>
+<table>
+<thead>
+<tr>
+<th>案例</th>
+<th>数据</th>
+<th>核心任务</th>
+<th>核心方法</th>
+<th>医学迁移</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>记录链接准确性</td>
+<td>两数据库候选记录对的匹配分数</td>
+<td>校准“是真匹配”的概率并选择阈值</td>
+<td>两成分混合模型、外部验证</td>
+<td>病历与死亡登记、医保与病案匹配</td>
+</tr>
+<tr>
+<td>哮喘死亡率</td>
+<td>1年3例/20万人；扩展示例为10年30例</td>
+<td>估计罕见事件长期发生率</td>
+<td>Poisson–Gamma 共轭模型</td>
+<td>罕见不良事件、院感率、死亡率</td>
+</tr>
+<tr>
+<td>美国肾癌死亡率</td>
+<td>3071县、1980–1989年死亡计数与人口</td>
+<td>修正小县极端粗率</td>
+<td>多个 Poisson–Gamma 模型、经验性先验、收缩</td>
+<td>医院/中心质量指标与地区疾病率</td>
+</tr>
+</tbody></table>
+<hr>
+<h1>案例1：记录链接准确性校准</h1>
+<h2>1. 案例背景</h2>
+<p>记录链接是判断两个数据库中的两条记录是否属于同一个人。原书场景是美国人口普查与大规模事后调查的匹配：先由算法为候选记录对计算综合匹配分数 <span class="math-inline">\(y\)</span>，分数超过阈值便自动宣布匹配，其余交人工复核。目标是在减少人工成本的同时控制错误匹配。</p>
+<p>旧方法严重过度乐观：名义错误匹配概率为 <span class="math-inline">\(10^{-3}\)</span> 至 <span class="math-inline">\(10^{-7}\)</span> 的记录，人工检查发现实际错误率接近1%；名义错误率为1%的记录，实际约为5%。</p>
+<h2>2. 研究问题</h2>
+<ol>
+<li>给定匹配分数 <span class="math-inline">\(y\)</span>，候选对为真匹配的概率是多少？</li>
+<li>阈值改变后，自动匹配比例与错误匹配率如何权衡？</li>
+<li>模型给出的概率是否能在已知真相的外部数据中得到校准？</li>
+</ol>
+<h2>3. 数据结构与样本量</h2>
+<ul>
+<li>分析单位：一个候选记录对。</li>
+<li>观测变量：连续匹配分数 <span class="math-inline">\(y_i\)</span>。</li>
+<li>潜在状态：<span class="math-inline">\(z_i=1\)</span> 为真匹配，<span class="math-inline">\(z_i=0\)</span> 为非匹配。</li>
+<li>原书图1.3展示一个地区、1988年测试普查的 <strong>2300条记录</strong>；其真/假状态已知，用于说明两类分数分布大多分离但仍有重叠。</li>
+<li>实际应用数据的状态未知；原书未给逐条分数、确切样本量、分布形式、参数估计值或先验超参数。因此本案例不能仅凭书中文字完整数值复现。</li>
+</ul>
+<h2>4. 模型与符号的白话解释</h2>
+<p>原书式(1.7)：</p>
+<p><div class="math-display">\[
+p(y)=\Pr(M)p(y\mid M)+\Pr(N)p(y\mid N),
+\]</div></p>
+<p>其中 <span class="math-inline">\(M\)</span> 表示真匹配，<span class="math-inline">\(N\)</span> 表示非匹配。直观上，观察到的分数直方图是“真匹配分数分布”和“假匹配分数分布”按比例混合后的结果。</p>
+<p>若记 <span class="math-inline">\(\pi=\Pr(M)\)</span>，则由贝叶斯公式：</p>
+<p><div class="math-display">\[
+\Pr(N\mid y)=
+\frac{(1-\pi)p(y\mid N)}{\pi p(y\mid M)+(1-\pi)p(y\mid N)}.
+\]</div></p>
+<p>阈值为 <span class="math-inline">\(c\)</span>、规定 <span class="math-inline">\(y>c\)</span> 自动匹配时，错误匹配率为：</p>
+<p><div class="math-display">\[
+\Pr(N\mid y>c)=
+\frac{(1-\pi)\Pr(y>c\mid N)}
+{\pi\Pr(y>c\mid M)+(1-\pi)\Pr(y>c\mid N)}.
+\]</div></p>
+<h2>5. 先验依据</h2>
+<p>原书说明混合模型的参数由数据估计，某些元素（例如为了应用正态混合而选择的最佳变换）使用已知状态的独立训练数据拟合，但<strong>没有列出具体先验</strong>。因此不能声称原书使用了某组特定 Beta/Normal 先验。</p>
+<p>新研究应预先说明：匹配比例 <span class="math-inline">\(\pi\)</span> 的先验、两类分数分布及其参数先验、分量可识别约束，以及训练数据是否与验证数据独立。先验预测应检查能否生成与真实分数范围和重叠程度相似的分布。</p>
+<h2>6. 后验计算与实现</h2>
+<p>以下 Stan 代码仅是与式(1.7)一致的<strong>教学骨架</strong>，假设两类分数均为正态且以 <span class="math-inline">\(\mu_N<\mu_M\)</span> 避免标签交换；它不是原书未公开实现的重建。</p>
+<pre><code class="language-stan">data {
+  int&lt;lower=1&gt; N;
+  vector[N] y;
+}
+parameters {
+  real&lt;lower=0, upper=1&gt; pi_match;
+  ordered[2] mu;                 // mu[1]=非匹配，mu[2]=真匹配
+  vector&lt;lower=0&gt;[2] sigma;
+}
+model {
+  pi_match ~ beta(1, 1);         // 仅作教学；实际应由领域知识设定
+  mu ~ normal(0, 5);             // 需先标准化分数
+  sigma ~ normal(0, 2);
+  for (i in 1:N)
+    target += log_mix(pi_match,
+                      normal_lpdf(y[i] | mu[2], sigma[2]),
+                      normal_lpdf(y[i] | mu[1], sigma[1]));
+}
+</code></pre>
+<p>拟合后应对每次后验抽样计算各阈值下的自动匹配比例和错误匹配率，再取中位数及95%后验区间。没有原始分数时不能生成原书图1.4–1.5。</p>
+<h2>7. 诊断与验证</h2>
+<ul>
+<li>MCMC：检查 <span class="math-inline">\(\hat R\)</span>、有效样本量、轨迹图、发散；混合模型尤其要查多模态和标签交换。</li>
+<li>拟合：比较观测分数直方图与后验预测分布，并分别检查高分尾部。</li>
+<li>校准：在真相已知、且未参与建模的数据中，把预测错误率与实际错误率比较。</li>
+<li>决策：阈值不能只由统计拟合决定，还取决于漏匹配和错匹配的成本。</li>
+</ul>
+<h2>8. 原书结果与数值</h2>
+<ul>
+<li>图1.4中模型的期望错误匹配率和95%后验界限与已知真相的实际错误率总体跟踪良好。</li>
+<li>模型建议自动匹配比例应略低于90%，其余约10%送人工复核。</li>
+<li>图1.5的局部放大提示约 <strong>88%</strong> 自动匹配是合理选择；错误率在该区域后开始陡增。</li>
+<li>原书没有提供可抄录的具体阈值、模型系数或各点错误率数表，故不额外制造精确数值。</li>
+</ul>
+<h2>9. 医学类比</h2>
+<p>把医院病历与死亡登记库匹配时，姓名、生日、身份证局部一致性等形成分数。若把“高分”直接当作“99.9%正确”，可能低估错配，进而偏倚死亡结局。混合模型把算法分数转成经数据校准的概率；阈值则应综合漏掉死亡事件与把他人死亡错配给患者的后果。</p>
+<h2>10. 可用于医学论文的写法</h2>
+<p><strong>统计方法段（模板）</strong></p>
+<blockquote>
+<p>采用两成分贝叶斯混合模型校准候选记录对的匹配分数。观测分数分布被表示为真匹配与非匹配分数分布的加权混合，并据后验抽样计算各候选对的非匹配概率及不同阈值下的总体错误匹配率。模型通过独立、匹配状态已知的验证集进行概率校准，并使用后验预测检查评估分数分布拟合。阈值依据预设的最大可接受错误匹配率及人工复核成本确定。</p>
+</blockquote>
+<p><strong>结果段（仅对应原书，可报告范围有限）</strong></p>
+<blockquote>
+<p>模型预测的错误匹配率及其95%后验界限与外部验证数据中的实际错误率总体一致。随着自动匹配比例升高，错误匹配率在接近90%处明显加速上升；综合自动处理量与错误风险，约88%的候选记录对可自动宣布匹配，其余转人工复核。</p>
+</blockquote>
+<h2>11. 敏感性分析</h2>
+<p>应比较：正态与重尾/偏态分量；不同 <span class="math-inline">\(\pi\)</span> 先验；不同训练地区；阈值附近记录单独人工核验；两分量与更多分量。若阈值结论明显变化，应报告范围而非单一阈值。</p>
+<h2>12. 常见误读</h2>
+<ul>
+<li><span class="math-inline">\(\Pr(M\mid y)=0.99\)</span> 是在模型和数据条件下该记录对为真匹配的概率，不是算法“准确率必为99%”。</li>
+<li>总体错误率低不代表每个亚组都低；不同医院、年龄或姓名结构可能需分层校准。</li>
+<li>外部验证良好不证明模型永远有效；数据源或录入规则改变会造成校准漂移。</li>
+<li>“88%自动匹配”是该案例的经验决策，不是可搬用到所有医学数据库的通用阈值。</li>
+</ul>
+<h2>13. 要点总结</h2>
+<p>算法分数不是概率；要用经验数据校准，并在独立真值数据中验证。贝叶斯模型的价值不仅是给单条记录概率，更是把阈值选择的不确定性传递到错误率和决策中。</p>
+<hr>
+<h1>案例2：哮喘死亡率——Poisson–Gamma 共轭更新</h1>
+<h2>1. 案例背景与研究问题</h2>
+<p>某美国城市复核一年的死因：20万人中3人死于哮喘，粗死亡率为每10万人年1.5例。问题是该城市真实、长期哮喘死亡率 <span class="math-inline">\(\theta\)</span> 是多少，以及 <span class="math-inline">\(\theta>1.0\)</span> 的概率多大。</p>
+<h2>2. 数据结构与样本量</h2>
+<ul>
+<li>分析单位：城市在给定人时内的死亡计数，不是3名死者个体。</li>
+<li><span class="math-inline">\(y=3\)</span>：哮喘死亡数。</li>
+<li><span class="math-inline">\(x=2\)</span>：以10万人年为单位的暴露量（20万人×1年）。</li>
+<li>扩展示例：人口恒定20万、观察10年，<span class="math-inline">\(y=30,x=20\)</span>。</li>
+</ul>
+<h2>3. 模型与白话解释</h2>
+<p><div class="math-display">\[
+y\mid\theta\sim\mathrm{Poisson}(x\theta).
+\]</div></p>
+<p><span class="math-inline">\(\theta\)</span> 是每10万人年的长期死亡率；<span class="math-inline">\(x\theta\)</span> 是观察期内期望死亡数。模型隐含在细小暴露区间内事件可交换、长期率恒定等理想化假设。</p>
+<h2>4. 先验及依据</h2>
+<p>全球资料提示西方国家死亡率通常约0.6/10万人年，高于1.5较少见。原书经试调选择：</p>
+<p><div class="math-display">\[
+\theta\sim\mathrm{Gamma}(3,5),
+\]</div></p>
+<p>其均值0.6、众数0.4，97.5%的先验质量低于1.44。该先验还要求当前城市/年份与参考城市/年份可交换；若人群或诊断体系不同，该依据会变弱。</p>
+<h2>5. 后验推导</h2>
+<p>似然核为 <span class="math-inline">\(\theta^y e^{-x\theta}\)</span>，与 Gamma 先验相乘：</p>
+<p><div class="math-display">\[
+p(\theta\mid y)\propto
+\theta^{\alpha+y-1}e^{-(\beta+x)\theta},
+\]</div></p>
+<p>所以</p>
+<p><div class="math-display">\[
+\theta\mid y\sim\mathrm{Gamma}(\alpha+y,\beta+x).
+\]</div></p>
+<p>一年数据：<span class="math-inline">\(\mathrm{Gamma}(6,7)\)</span>，后验均值 <span class="math-inline">\(6/7=0.86\)</span>。十年数据：<span class="math-inline">\(\mathrm{Gamma}(33,25)\)</span>，后验均值1.32。数据增加后，结果更靠近粗率1.5且分布更集中。</p>
+<h2>6. R实现（完全可复算，无需MCMC）</h2>
+<pre><code class="language-r">asthma_post &lt;- function(y, exposure, a = 3, b = 5) {
+  c(shape = a + y,
+    rate = b + exposure,
+    mean = (a + y)/(b + exposure),
+    q025 = qgamma(.025, a + y, rate = b + exposure),
+    median = qgamma(.5, a + y, rate = b + exposure),
+    q975 = qgamma(.975, a + y, rate = b + exposure),
+    prob_gt_1 = pgamma(1, a + y, rate = b + exposure,
+                       lower.tail = FALSE))
+}
+
+asthma_post(y = 3,  exposure = 2)
+asthma_post(y = 30, exposure = 20)
+</code></pre>
+<p>Stan 并非必要；若用于教学，模型的率参数需与 Gamma 的 rate 参数化保持一致：</p>
+<pre><code class="language-stan">data { int&lt;lower=0&gt; y; real&lt;lower=0&gt; exposure; }
+parameters { real&lt;lower=0&gt; theta; }
+model {
+  theta ~ gamma(3, 5);
+  y ~ poisson(exposure * theta);
+}
+</code></pre>
+<h2>7. 诊断</h2>
+<p>解析共轭计算没有 MCMC 收敛问题。应检查：计数是否完整；暴露人时单位是否正确；率在期间内是否近似恒定；事件是否可能聚集；Poisson 的均值–方差假设是否合理。若用 Stan，则另查 <span class="math-inline">\(\hat R\)</span>、有效样本量、轨迹和发散。</p>
+<h2>8. 原书结果与数值</h2>
+<table>
+<thead>
+<tr>
+<th>数据</th>
+<th align="right">粗率（/10万人年）</th>
+<th>后验</th>
+<th align="right">后验均值</th>
+<th align="right"><span class="math-inline">\(P(\theta>1)\)</span></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1年，3例/20万人</td>
+<td align="right">1.5</td>
+<td>Gamma(6,7)</td>
+<td align="right">0.86</td>
+<td align="right">0.30</td>
+</tr>
+<tr>
+<td>10年，30例/恒定20万人</td>
+<td align="right">1.5</td>
+<td>Gamma(33,25)</td>
+<td align="right">1.32</td>
+<td align="right">0.93</td>
+</tr>
+</tbody></table>
+<p>原书图2.5每种情形用1000个后验随机数画直方图，因此图形略显锯齿；上述概率由 Gamma 后验密度计算。</p>
+<h2>9. 医学类比</h2>
+<p>适用于罕见严重不良事件数、中心静脉导管感染数或人群罕见病死亡数，只要暴露人时清楚且恒定率/独立事件近似合理。少量事件时，合理先验能避免把偶然粗率当作稳定真值。</p>
+<h2>10. 可用于医学论文的写法</h2>
+<p><strong>统计方法段</strong></p>
+<blockquote>
+<p>哮喘死亡数采用 Poisson 模型，暴露量按10万人年计。长期死亡率赋予 Gamma(3,5)先验（shape–rate 参数化），其均值为0.6/10万人年，97.5%的先验概率质量低于1.44/10万人年。利用 Poisson–Gamma 共轭关系获得死亡率的解析后验分布，并报告后验均值、95%可信区间及死亡率超过1.0/10万人年的后验概率。</p>
+</blockquote>
+<p><strong>结果段</strong></p>
+<blockquote>
+<p>一年内20万人中观察到3例哮喘死亡，粗死亡率为1.5/10万人年。结合既往信息后，长期死亡率服从 Gamma(6,7)后验分布，后验均值为0.86/10万人年；死亡率超过1.0/10万人年的后验概率为30%。在保持相同粗率的十年情景（30例、200万人年）中，后验为 Gamma(33,25)，均值为1.32/10万人年，超过1.0/10万人年的概率升至93%，显示证据随暴露量增加而增强。</p>
+</blockquote>
+<h2>11. 敏感性分析</h2>
+<p>至少比较：较弱 Gamma 先验；更高/更低历史均值；排除不可交换历史地区；若观察期长则允许年度率变化；存在过度离散时改用负二项或层次 Poisson。应同时画先验、标准化似然和后验，说明结论是否由先验主导。</p>
+<h2>12. 常见误读</h2>
+<ul>
+<li>30%不是“30%的哮喘患者会死亡”，而是长期城市死亡率参数超过阈值的后验概率。</li>
+<li>后验均值0.86不是实际观察粗率；它是结合先验与数据后的参数估计。</li>
+<li>“收缩”不是修改死亡数，而是对未知长期率进行正则化估计。</li>
+<li>十年情景是假设人口恒定、率恒定、各年独立的教学设定，不是新增真实调查。</li>
+</ul>
+<h2>13. 要点总结</h2>
+<p>同样的粗率1.5，在3例和30例时证据强度完全不同。贝叶斯结果同时表达效应大小、不确定性和超过医学阈值的概率。</p>
+<hr>
+<h1>案例3：美国肾癌死亡率——小样本极端率与收缩</h1>
+<h2>1. 案例背景</h2>
+<p>原书绘制美国白人男性1980–1989年肾/输尿管癌年龄标准化死亡率最高10%和最低10%的县。两张图都在大平原地区密集。原因并非这些地区同时危险又保护，而是许多县人口很少：0例会进入最低端，偶然1例又可能进入最高端。</p>
+<h2>2. 研究问题</h2>
+<ol>
+<li>如何估计每个县真实的长期死亡率，而非只看波动很大的粗率？</li>
+<li>先验与本县数据的权重如何随人口量变化？</li>
+<li>先验如何由全部县的数据近似构造？</li>
+</ol>
+<h2>3. 数据结构与样本量</h2>
+<ul>
+<li><strong>3071个县</strong>；每县一个1980–1989十年死亡计数 <span class="math-inline">\(y_j\)</span> 与人口 <span class="math-inline">\(n_j\)</span>。</li>
+<li>参数 <span class="math-inline">\(\theta_j\)</span>：每人年的真实死亡率。</li>
+<li>原图率经过年龄标准化；为讲解主线，式(2.16)忽略年龄标准化，原书明确说可扩展模型处理。</li>
+<li>原书未在这些页面提供3071县逐行数据，故只能完全复算书中给定的小县/大县数值，不能无数据重画全国地图。</li>
+</ul>
+<h2>4. 模型与白话解释</h2>
+<p><div class="math-display">\[
+y_j\mid\theta_j\sim\mathrm{Poisson}(10n_j\theta_j),
+\qquad
+\theta_j\sim\mathrm{Gamma}(20,430000).
+\]</div></p>
+<p>十年暴露量为 <span class="math-inline">\(10n_j\)</span>；每个县有自己的 <span class="math-inline">\(\theta_j\)</span>，但使用共同先验。后验为：</p>
+<p><div class="math-display">\[
+\theta_j\mid y_j\sim
+\mathrm{Gamma}(20+y_j,430000+10n_j),
+\]</div></p>
+<p><div class="math-display">\[
+E(\theta_j\mid y_j)=\frac{20+y_j}{430000+10n_j}.
+\]</div></p>
+<p>这不是完整的联合层次模型，而是用全体县数据估出固定先验超参数的经验贝叶斯近似；原书将其作为第5章层次建模的引子。</p>
+<h2>5. 先验依据</h2>
+<p>Gamma(20,430000)先验均值为 <span class="math-inline">\(4.65\times10^{-5}\)</span>，标准差为 <span class="math-inline">\(1.04\times10^{-5}\)</span>（每人年）。Gamma 形式因与 Poisson 共轭而方便；<span class="math-inline">\(\alpha,\beta\)</span> 通过匹配所有县粗率的均值和方差获得，并对年龄调整作了处理。</p>
+<p>原书明确称矩匹配方法“有些草率”：它把当前数据用于设置先验，忽略了超参数不确定性。更正式的做法是第5章的层次模型，把 <span class="math-inline">\(\alpha,\beta\)</span> 当未知量估计；还可加入县级预测变量构成层次 Poisson 回归。</p>
+<h2>6. 后验计算与R实现（书中示例可完全复算）</h2>
+<pre><code class="language-r">kidney_post &lt;- function(y, population, a = 20, b = 430000) {
+  exposure &lt;- 10 * population
+  c(raw_rate = y/exposure,
+    post_mean = (a+y)/(b+exposure),
+    q025 = qgamma(.025, a+y, rate=b+exposure),
+    median = qgamma(.5, a+y, rate=b+exposure),
+    q975 = qgamma(.975, a+y, rate=b+exposure))
+}
+
+rbind(y0 = kidney_post(0, 1000),
+      y1 = kidney_post(1, 1000),
+      y2 = kidney_post(2, 1000),
+      large_low  = kidney_post(393, 1e6),
+      large_high = kidney_post(545, 1e6))
+
+# 原书式(2.17)对应的先验预测模拟
+set.seed(2026)
+theta_small &lt;- rgamma(500, shape=20, rate=430000)
+y_small &lt;- rpois(500, lambda=10000*theta_small)
+table(y_small)  # 随机结果不要求逐项等于原书一次模拟
+</code></pre>
+<p>若有全部县数据，逐县解析计算即可，无需 Stan。若把超参数设为未知，则需要层次模型和 MCMC；其先验选择已超出本例给出的具体实现。</p>
+<h2>7. 诊断</h2>
+<p>解析模型无采样收敛问题，但要检查：人口/人时准确性、重复事件定义、Poisson 过度离散、县间空间相关、年龄结构与年龄标准化、时期变化、共同先验的可交换性。后验预测应按人口规模分层比较计数/粗率分布，避免总体拟合掩盖小县失拟。</p>
+<h2>8. 原书结果与数值</h2>
+<p><strong>小县 <span class="math-inline">\(n_j=1000\)</span>：</strong></p>
+<table>
+<thead>
+<tr>
+<th align="right">死亡数</th>
+<th align="right">粗率（每人年）</th>
+<th align="right">后验均值（每人年）</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right"><span class="math-inline">\(4.55\times10^{-5}\)</span></td>
+</tr>
+<tr>
+<td align="right">1</td>
+<td align="right"><span class="math-inline">\(1.00\times10^{-4}\)</span></td>
+<td align="right"><span class="math-inline">\(4.77\times10^{-5}\)</span></td>
+</tr>
+<tr>
+<td align="right">2</td>
+<td align="right"><span class="math-inline">\(2.00\times10^{-4}\)</span></td>
+<td align="right"><span class="math-inline">\(5.00\times10^{-5}\)</span></td>
+</tr>
+</tbody></table>
+<p>先验预测的500次模拟中，原书一次模拟得到0例319次、1例141次、2例33次、3例5次；这些是 Monte Carlo 实现值，不是固定理论频数。</p>
+<p><strong>大县 <span class="math-inline">\(n_j=100万\)</span>：</strong> 原书500次先验预测模拟的中位计数为473，50%区间[393,545]。若 <span class="math-inline">\(y=393\)</span>，粗率 <span class="math-inline">\(3.93\times10^{-5}\)</span>，后验均值 <span class="math-inline">\(3.96\times10^{-5}\)</span>；若 <span class="math-inline">\(y=545\)</span>，粗率 <span class="math-inline">\(5.45\times10^{-5}\)</span>，后验均值 <span class="math-inline">\(5.41\times10^{-5}\)</span>。数据量大时调整很小。</p>
+<p>图2.8显示极高和极低粗率均来自低人口县；图2.9a显示贝叶斯后验均值波动明显减小；图2.9b抽取100县显示，小县后验区间更宽。</p>
+<h2>9. 医学类比</h2>
+<p>医院手术死亡率排行榜中，低手术量医院最容易偶然排在最好或最差。部分汇总会把证据弱的小医院估计更多拉向总体，而大医院主要由自身数据决定。它改善的是对真实风险的估计，并不抹去原始事件数。</p>
+<h2>10. 可用于医学论文的写法</h2>
+<p><strong>统计方法段</strong></p>
+<blockquote>
+<p>各地区十年死亡计数采用 Poisson 模型，期望计数设为地区人口暴露量与潜在死亡率之积。地区死亡率赋予共同 Gamma(20,430000)先验（shape–rate 参数化），其均值为 <span class="math-inline">\(4.65\times10^{-5}\)</span>/人年、标准差为 <span class="math-inline">\(1.04\times10^{-5}\)</span>/人年。先验超参数通过全体地区粗率矩匹配获得，因此本分析属于经验贝叶斯近似。逐地区解析计算 Gamma 后验，报告后验中位数、可信区间和后验均值，并按人口量进行后验预测检查。</p>
+</blockquote>
+<p><strong>结果段</strong></p>
+<blockquote>
+<p>3071个县的极高和极低粗死亡率均主要出现在低人口县，提示明显的小样本波动。以人口1000的县为例，观察0、1和2例死亡时，粗率分别为0、<span class="math-inline">\(1.00\times10^{-4}\)</span>和<span class="math-inline">\(2.00\times10^{-4}\)</span>/人年，而贝叶斯后验均值仅分别为<span class="math-inline">\(4.55\times10^{-5}\)</span>、<span class="math-inline">\(4.77\times10^{-5}\)</span>和<span class="math-inline">\(5.00\times10^{-5}\)</span>/人年。相反，在人口100万的县中，观察393或545例时后验均值分别为<span class="math-inline">\(3.96\times10^{-5}\)</span>和<span class="math-inline">\(5.41\times10^{-5}\)</span>/人年，与粗率非常接近，表明大样本地区主要由本地数据决定。</p>
+</blockquote>
+<h2>11. 敏感性分析</h2>
+<p>应比较：不同先验均值/离散度；把超参数作为未知量的完整层次模型；负二项模型；加入年龄、吸烟、社会经济等县级协变量；空间相关模型；剔除或稳健处理异常县。经验贝叶斯方法低估超参数不确定性的可能性应列为局限。</p>
+<h2>12. 常见误读</h2>
+<ul>
+<li>地图最高10%不是“高风险证据充分”；排序忽略了估计精度。</li>
+<li>后验均值靠近全国水平不代表各县真实风险相同。</li>
+<li>小县收缩更多，是因为本地信息少，不是因为模型偏爱大县。</li>
+<li>原书主模型忽略年龄标准化仅为教学简化，正式流行病学分析不能因此忽略年龄结构。</li>
+<li>使用全体数据拟合先验不等同于预先给定的外部先验，应如实称为经验贝叶斯或层次模型近似。</li>
+</ul>
+<h2>13. 要点总结</h2>
+<p>极端粗率往往是“率×小分母”的产物。医学质量评价应同时报告事件数、暴露量、后验估计和不确定性，不应只按粗率排名。</p>
+<hr>
+<h1>第一批的医学研究报告总模板</h1>
+<h2>统计方法</h2>
+<blockquote>
+<p>根据结局数据结构选择概率模型：事件计数采用带暴露量的 Poisson 模型，潜在类别的连续评分采用混合模型。明确给出先验分布、参数化方式、先验信息来源和可交换性假设。共轭模型使用解析后验；复杂模型使用MCMC并报告链数、迭代数、<span class="math-inline">\(\hat R\)</span>、有效样本量和发散。报告后验中心、95%可信区间、超过预设临床阈值的后验概率及后验预测检查。通过替代先验、替代似然及关键数据假设开展敏感性分析。</p>
+</blockquote>
+<h2>结果报告顺序</h2>
+<ol>
+<li>先报原始样本量、事件数、暴露量和粗率；</li>
+<li>再报后验估计与95%可信区间；</li>
+<li>报告超过<strong>预先规定且有医学含义</strong>阈值的后验概率；</li>
+<li>多中心/多地区分析同时说明收缩与异质性；</li>
+<li>报告模型诊断、后验预测和敏感性分析是否改变结论；</li>
+<li>最后区分统计证据、临床意义和因果解释。</li>
+</ol>
+<h2>三句话记忆</h2>
+<ol>
+<li><strong>分数不是概率，粗率也不是真实率。</strong></li>
+<li><strong>样本越少，先验与总体信息越重要；样本越多，本地数据越主导。</strong></li>
+<li><strong>贝叶斯报告不能只给“有效概率”，还要给效应大小、可信区间、临床阈值、模型检查和敏感性分析。</strong></li>
+</ol>
+<p class="back"><a href="#top">返回目录 ↑</a></p></section>
+<section class="batch" id="batch-2"><div class="batch-label">第 2 批</div><h1>第2批：多参数模型与剂量反应</h1>
+<blockquote>
+<p>面向对象：医学统计初学者<br>原书主线：《Bayesian Data Analysis》第3章（多参数模型）、第4章（正态近似）、第6章（后验预测检验）、第16章（弱信息先验）及第17章练习（稳健模型）。<br>阅读提醒：本章区分“原书实际报告的结果”和“推荐的现代实现”。凡原书没有给出数值的地方，不根据图形猜数。</p>
+</blockquote>
+<h2>先看懂这一批在解决什么</h2>
+<p>单参数模型只需问“发生率是多少”。本批的两个案例同时估计多个相互关联的参数：</p>
+<ul>
+<li>生物测定同时估计剂量-反应曲线的截距 <span class="math-inline">\(\alpha\)</span> 与斜率 <span class="math-inline">\(\beta\)</span>，再由二者推导 LD50；</li>
+<li>灯速测量同时估计总体均值 <span class="math-inline">\(\mu\)</span> 与测量波动 <span class="math-inline">\(\sigma\)</span>，并检查“所有观测都来自同一正态分布”是否可信。</li>
+</ul>
+<p>核心教训是：不能只盯着每个参数各自的均值和区间。参数间相关性、非线性派生量、异常值以及模型失配，都可能使看似正常的摘要产生误导。</p>
+<hr>
+<h1>案例1　生物测定：剂量与死亡概率</h1>
+<h2>1. 案例背景</h2>
+<p>药物或化学物开发时，常把不同剂量给予若干实验动物，观察死亡、肿瘤或其他二分类反应。原书采用 Racine 等（1986）的急性毒性数据：20只动物分到4个对数剂量，每组5只。</p>
+<table>
+<thead>
+<tr>
+<th align="right">对数剂量 <span class="math-inline">\(x_i\)</span>（log g/ml）</th>
+<th align="right">动物数 <span class="math-inline">\(n_i\)</span></th>
+<th align="right">死亡数 <span class="math-inline">\(y_i\)</span></th>
+<th align="right">观察死亡比例</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="right">-0.86</td>
+<td align="right">5</td>
+<td align="right">0</td>
+<td align="right">0%</td>
+</tr>
+<tr>
+<td align="right">-0.30</td>
+<td align="right">5</td>
+<td align="right">1</td>
+<td align="right">20%</td>
+</tr>
+<tr>
+<td align="right">-0.05</td>
+<td align="right">5</td>
+<td align="right">3</td>
+<td align="right">60%</td>
+</tr>
+<tr>
+<td align="right">0.73</td>
+<td align="right">5</td>
+<td align="right">5</td>
+<td align="right">100%</td>
+</tr>
+</tbody></table>
+<p>分析单位是“剂量组”，但二项分母保留了每组5只动物的信息。总样本量为20只，属于极小样本。</p>
+<h2>2. 研究问题</h2>
+<ol>
+<li>剂量升高是否伴随死亡概率升高，即 <span class="math-inline">\(P(\beta>0\mid y)\)</span> 是多少？</li>
+<li>不同剂量下的死亡概率是多少？</li>
+<li>使死亡概率达到50%的对数剂量 LD50 是多少？</li>
+<li>小样本中，平坦先验与弱信息先验会不会产生不同结论？</li>
+</ol>
+<p>这里的统计估计对象是剂量-死亡关系；如果实验未随机、存在感染传播或同笼相关，模型本身不能建立因果关系，也不能把20只动物直接外推到患者。</p>
+<h2>3. 数据模型</h2>
+<p>第 <span class="math-inline">\(i\)</span> 个剂量组的死亡数服从二项分布：</p>
+<p><div class="math-display">\[
+y_i\mid \theta_i\sim\operatorname{Binomial}(n_i,\theta_i),
+\]</div></p>
+<p>其中 <span class="math-inline">\(\theta_i\)</span> 是该剂量下单只动物死亡的概率。用 Logistic 曲线把概率限制在0到1：</p>
+<p><div class="math-display">\[
+\operatorname{logit}(\theta_i)=\alpha+\beta x_i,
+\qquad
+\theta_i=\frac{1}{1+\exp[-(\alpha+\beta x_i)]}.
+\]</div></p>
+<ul>
+<li><span class="math-inline">\(\alpha\)</span>：对数剂量为0时的死亡 log-odds；</li>
+<li><span class="math-inline">\(\beta\)</span>：对数剂量每增加1单位，死亡 log-odds 的变化；</li>
+<li><span class="math-inline">\(\exp(\beta)\)</span>：对数剂量增加1单位对应的死亡 odds ratio。这个跨度很大，医学报告更适合同时给出预先规定的剂量差下的绝对死亡概率差。</li>
+</ul>
+<p>模型假定：同一剂量组动物在给定死亡概率后相互独立；各剂量组条件独立；logit 与对数剂量呈线性。如果同笼动物共享感染或实验批次，简单二项模型会低估不确定性，应增加笼/批次随机效应或使用 beta-binomial 模型。</p>
+<h2>4. 先验</h2>
+<h3>原书第3章的分析</h3>
+<p>原书对 <span class="math-inline">\((\alpha,\beta)\)</span> 使用局部平坦先验：</p>
+<p><div class="math-display">\[
+p(\alpha,\beta)\propto1.
+\]</div></p>
+<p>这便于演示二维网格计算，但不是“没有假设”。极小样本下，平坦先验允许非常陡的曲线；若数据出现完全或近完全分离，后验还可能不稳定。</p>
+<h3>原书第16章的弱信息先验</h3>
+<p>原书后来推荐先把连续预测变量重新缩放为均值0、标准差0.5，然后使用：</p>
+<p><div class="math-display">\[
+\alpha_z\sim\operatorname{Cauchy}(0,10),\qquad
+\beta_z\sim\operatorname{Cauchy}(0,2.5).
+\]</div></p>
+<p>它不强迫剂量效应接近0，但降低似然所允许的极端斜率的权重。原书明确显示：只有20个二分类观测时，弱信息先验会实质影响估计，这恰恰反映数据所含信息较少。</p>
+<p>实际医学研究应在看结局前根据历史毒理学、合理剂量范围和可能的死亡概率作先验预测检查；不应因为某个先验得到“更显著”的结论而事后选它。</p>
+<h2>5. LD50 是派生参数，不是第三个独立参数</h2>
+<p>当死亡概率为0.5时，<span class="math-inline">\(\operatorname{logit}(0.5)=0\)</span>，所以：</p>
+<p><div class="math-display">\[
+\mathrm{LD50}_{\log}=-\frac{\alpha}{\beta}.
+\]</div></p>
+<p>每一次后验抽样得到一对 <span class="math-inline">\((\alpha^{(s)},\beta^{(s)})\)</span>，再计算</p>
+<p><div class="math-display">\[
+\mathrm{LD50}^{(s)}=-\alpha^{(s)}/\beta^{(s)}.
+\]</div></p>
+<p>因此 LD50 的不确定性自动包含 <span class="math-inline">\(\alpha\)</span>、<span class="math-inline">\(\beta\)</span> 及其相关性。若需要原始浓度尺度，则还须按实际对数底数反变换；原书表中只写“log g/ml”，复现时必须核实数据的对数定义，不能自行假定自然对数或常用对数。</p>
+<h3>为什么 <span class="math-inline">\(\beta\)</span> 接近0很危险</h3>
+<p>当 <span class="math-inline">\(\beta\to0\)</span> 时，<span class="math-inline">\(-\alpha/\beta\)</span> 可变成巨大正数或负数，LD50 后验会出现很长的尾部，均值甚至可能没有稳定的实际意义。若 <span class="math-inline">\(\beta\le0\)</span>，增加剂量并不提高死亡概率，原书认为此时 LD50 难以解释。因此应分两步报告：</p>
+<ol>
+<li><span class="math-inline">\(P(\beta>0\mid y)\)</span>，即剂量有害方向的后验概率；</li>
+<li>在 <span class="math-inline">\(\beta>0\)</span> 条件下报告 LD50 的后验中位数和95%可信区间。</li>
+</ol>
+<p>不能先在模型中硬性限定 <span class="math-inline">\(\beta>0\)</span>，再把 <span class="math-inline">\(P(\beta>0)=100\%\)</span> 当成数据结论；如果方向限制来自不可违背的科学知识，应明确它是模型假设。</p>
+<h2>6. 原书实现步骤</h2>
+<p>原书第3章没有使用 MCMC，而是：</p>
+<ol>
+<li>用 Logistic 回归得到大致位置；</li>
+<li>在 <span class="math-inline">\((\alpha,\beta)\in[-5,10]\times[-10,40]\)</span> 的二维网格计算对数后验；</li>
+<li>减去最大对数后验后再指数化，避免数值上溢/下溢；</li>
+<li>归一化网格概率；</li>
+<li>先从 <span class="math-inline">\(p(\alpha\mid y)\)</span> 抽样，再从 <span class="math-inline">\(p(\beta\mid\alpha,y)\)</span> 抽样，并加入网格宽度内的随机抖动；</li>
+<li>对每个联合抽样计算剂量概率曲线和 LD50。</li>
+</ol>
+<p>这种网格法适合两个参数，但参数增加后会迅速失效。现代实现通常用 Stan 的 Hamiltonian Monte Carlo，同时保留先验预测、诊断和后验预测检查。</p>
+<h2>7. 可复现的 R/Stan 模板</h2>
+<p>以下代码忠实录入原书表3.1的数据。主要模型使用原书第16章的弱信息先验，并在代码内部标准化剂量。若要复现第3章平坦先验，可把两个先验行删除；但小样本时更推荐保留弱信息先验并做敏感性分析。</p>
+<pre><code class="language-r"># Reproducibility: BDA bioassay example
+# Date: 2026-08-28; random seed: 42
+library(cmdstanr)
+library(posterior)
+library(bayesplot)
+
+set.seed(42)
+bio &lt;- data.frame(
+  dose   = c(-0.86, -0.30, -0.05, 0.73),
+  n      = c(5L, 5L, 5L, 5L),
+  deaths = c(0L, 1L, 3L, 5L)
+)
+
+# SD=0.5 is the scaling convention used in BDA Chapter 16.
+x_mean &lt;- mean(bio$dose)
+x_scale &lt;- 2 * sd(bio$dose)
+z &lt;- (bio$dose - x_mean) / x_scale
+
+stan_data &lt;- list(
+  K = nrow(bio), n = bio$n, y = bio$deaths,
+  z = z, x_mean = x_mean, x_scale = x_scale
+)
+
+mod &lt;- cmdstan_model(&quot;bioassay.stan&quot;)
+fit &lt;- mod$sample(
+  data = stan_data, seed = 42,
+  chains = 4, parallel_chains = 4,
+  iter_warmup = 1000, iter_sampling = 2000,
+  adapt_delta = 0.99
+)
+
+fit$summary(c(&quot;alpha&quot;, &quot;beta&quot;, &quot;Pr_beta_positive&quot;, &quot;ld50_log&quot;))
+draws &lt;- as_draws_df(fit$draws())
+posterior::summarise_draws(fit$draws())
+bayesplot::mcmc_trace(fit$draws(c(&quot;alpha&quot;, &quot;beta&quot;)))
+
+# LD50只在beta&gt;0的抽样中汇总；不要用全部抽样的均值。
+ld50_cond &lt;- subset(draws, beta &gt; 0)$ld50_log
+quantile(ld50_cond, c(0.025, 0.5, 0.975))
+mean(draws$beta &gt; 0)
+</code></pre>
+<p><code>bioassay.stan</code>：</p>
+<pre><code class="language-stan">data {
+  int&lt;lower=1&gt; K;
+  array[K] int&lt;lower=0&gt; n;
+  array[K] int&lt;lower=0&gt; y;
+  vector[K] z;
+  real x_mean;
+  real&lt;lower=0&gt; x_scale;
+}
+parameters {
+  real alpha_z;
+  real beta_z;
+}
+transformed parameters {
+  // Convert from standardized z back to the original log-dose scale.
+  real beta = beta_z / x_scale;
+  real alpha = alpha_z - beta_z * x_mean / x_scale;
+}
+model {
+  alpha_z ~ cauchy(0, 10);
+  beta_z  ~ cauchy(0, 2.5);
+  y ~ binomial_logit(n, alpha_z + beta_z * z);
+}
+generated quantities {
+  real Pr_beta_positive = beta &gt; 0;
+  real ld50_log;
+  array[K] int y_rep;
+  ld50_log = fabs(beta) &gt; 1e-12 ? -alpha / beta : not_a_number();
+  for (i in 1:K)
+    y_rep[i] = binomial_logit_rng(n[i], alpha_z + beta_z * z[i]);
+}
+</code></pre>
+<p>注：<code>Pr_beta_positive</code> 是每次抽样的0/1指示量，后验均值才是概率。<code>ld50_log</code> 中的数值保护不能解决 <span class="math-inline">\(\beta\)</span> 接近0造成的科学不可识别性，最终仍须检查其尾部并作条件汇总。</p>
+<h2>8. 计算与模型诊断</h2>
+<p>至少检查：</p>
+<ul>
+<li>4条链的 <span class="math-inline">\(\hat R<1.01\)</span>；</li>
+<li>bulk/tail effective sample size 是否充足；</li>
+<li>是否存在 divergence、最大树深警告或低 Bayesian fraction of missing information；</li>
+<li><span class="math-inline">\((\alpha,\beta)\)</span> 联合散点图，而非只看两个边际直方图；</li>
+<li><code>beta</code> 在0附近的后验质量和 LD50 的极端值；</li>
+<li>后验预测的4组死亡数是否能覆盖 <span class="math-inline">\((0,1,3,5)\)</span>，并检查是否存在额外离散；</li>
+<li>在原始浓度尺度画剂量-死亡曲线时，必须清楚标明反变换方式。</li>
+</ul>
+<p>极小样本下“没有 divergence”只说明采样器完成了当前模型的计算，并不说明模型或先验正确。</p>
+<h2>9. 原书结果（只报告原文给出的数字）</h2>
+<h3>平坦先验/网格分析</h3>
+<ul>
+<li>Logistic 回归粗略估计（也是平坦先验下的后验众数）：<span class="math-inline">\(\hat\alpha=0.8\)</span>、<span class="math-inline">\(\hat\beta=7.7\)</span>；标准误分别为1.0和4.9。</li>
+<li>原书从准确网格后验得到的后验均值为 <span class="math-inline">\((\alpha,\beta)=(1.4,11.9)\)</span>，显示联合后验明显右偏，不能被众数附近的对称正态分布完全概括。</li>
+<li>1000次网格后验抽样的 <span class="math-inline">\(\beta\)</span> 全部为正，原书把 <span class="math-inline">\(P(\beta>0\mid y)\)</span> 粗略估计为大于0.999。</li>
+<li>原书图3.4给出 <span class="math-inline">\(\beta>0\)</span> 条件下 LD50 的直方图，但正文没有给出 LD50 的数值中位数或95%可信区间，因此这里不从图上臆测。</li>
+</ul>
+<h3>第4章的联合正态近似</h3>
+<ul>
+<li>1000次正态近似抽样中有950次 <span class="math-inline">\(\beta>0\)</span>，即近似得到 <span class="math-inline">\(P(\beta>0\mid y)=0.95\)</span>，与准确网格后验的大于0.999明显不同。</li>
+<li>正态近似下、在 <span class="math-inline">\(\beta>0\)</span> 的950次抽样中，LD50 范围为 -12.4 至5.4；极端长尾来自 <span class="math-inline">\(\beta\)</span> 接近0。</li>
+<li>原书结论是：中心位置大致相似，但正态近似丢失了准确后验右上方的偏斜，并显著夸大 LD50 的尾部。</li>
+</ul>
+<h3>第16章的弱信息先验</h3>
+<ul>
+<li>标准化剂量尺度下，最大似然斜率由 <span class="math-inline">\(10.2\pm6.4\)</span> 收缩为贝叶斯估计 <span class="math-inline">\(5.4\pm2.2\)</span>。</li>
+<li>换回第3章使用的剂量参数化，斜率由 <span class="math-inline">\(7.7\pm4.9\)</span> 收缩为 <span class="math-inline">\(4.4\pm1.9\)</span>。</li>
+<li>原书认为这种较大变化不是缺陷，而是提示每组仅5只、总共20只动物所提供的信息很弱；最大似然曲线几乎完美贴合4个比例，但弱信息先验曲线相对数据的偏差在如此小的组内样本下并不大。</li>
+</ul>
+<p>这里的“±”是原书展示的估计值及标准误式摘要，不应误写为95%可信区间。</p>
+<h2>10. 结果如何解释</h2>
+<p>这组数据强烈支持剂量升高与死亡概率升高，但斜率究竟有多陡，严重依赖小样本似然的尾部和先验。准确网格后验与正态近似对 <span class="math-inline">\(P(\beta>0)\)</span> 的差异说明：即使 <span class="math-inline">\(\alpha\)</span>、<span class="math-inline">\(\beta\)</span> 各自看起来可用“估计±标准误”表示，把它们代入非线性比值 <span class="math-inline">\(-\alpha/\beta\)</span> 仍可能失败。</p>
+<p>医学上更有用的表达通常是：在预先指定的两个实际剂量处分别给出死亡概率及其差值，再把 LD50 作为派生的毒理学指标报告。不能仅说“有害概率&gt;99.9%”而不报告死亡概率大小、可信区间、动物数和先验敏感性。</p>
+<h2>11. 医学研究迁移</h2>
+<p>可迁移到：</p>
+<ul>
+<li>I期肿瘤试验中的剂量限制性毒性（DLT）；</li>
+<li>不同药物浓度下细胞死亡或病毒抑制；</li>
+<li>诊断试验中连续标志物与阳性概率；</li>
+<li>放射剂量与组织损伤概率。</li>
+</ul>
+<p>但经典 LD50 Logistic 模型不等同于现代剂量递增设计。人体 I期试验还需要安全约束、剂量顺序、队列暂停规则、延迟毒性和效用权衡；不能把本例的动物 Logistic 回归直接当作临床剂量推荐算法。</p>
+<h2>12. 可直接改写进论文的统计学方法段</h2>
+<blockquote>
+<p>各剂量组死亡数采用二项 Logistic 模型分析。设第 <span class="math-inline">\(i\)</span> 个剂量组的死亡数为 <span class="math-inline">\(y_i\)</span>、动物数为 <span class="math-inline">\(n_i\)</span>，则 <span class="math-inline">\(y_i\sim\mathrm{Binomial}(n_i,p_i)\)</span>，且 <span class="math-inline">\(\mathrm{logit}(p_i)=\alpha+\beta x_i\)</span>。剂量在建模前中心化并缩放至标准差0.5；截距和剂量系数分别采用 Cauchy(0,10) 与 Cauchy(0,2.5) 弱信息先验。LD50 在每次后验抽样中按 <span class="math-inline">\(-\alpha/\beta\)</span> 计算，并仅在 <span class="math-inline">\(\beta>0\)</span> 条件下汇总。模型使用4条 Hamiltonian Monte Carlo 链拟合；通过 <span class="math-inline">\(\hat R\)</span>、有效样本量、发散和后验预测检查评价计算与模型拟合，并以替代先验和额外离散模型进行敏感性分析。</p>
+</blockquote>
+<h2>13. 医学论文结果段模板</h2>
+<blockquote>
+<p>共纳入20只动物，每个剂量组5只，4组死亡数依次为0、1、3和5。剂量系数的后验中位数为[待运行]，95%可信区间为[待运行]，<span class="math-inline">\(P(\beta>0\mid y)\)</span> 为[待运行]。在预先规定的低、高剂量下，死亡概率分别为[待运行]和[待运行]，绝对差为[待运行]个百分点。以 <span class="math-inline">\(\beta>0\)</span> 为条件，LD50（对数剂量）的后验中位数为[待运行]，95%可信区间为[待运行]。替代先验/额外离散模型下结论[一致/发生变化，待运行]；所有链的 <span class="math-inline">\(\hat R\)</span> 为[待运行]，共出现[待运行]次发散。</p>
+</blockquote>
+<p>方括号必须由实际代码结果替换，不能把原书平坦先验结果填入弱信息先验模板。</p>
+<h2>14. 敏感性分析</h2>
+<ol>
+<li>原书平坦先验 vs 标准化后的 Cauchy 弱信息先验；</li>
+<li>更窄、基于毒理知识的正常先验，并先做先验预测；</li>
+<li>Logistic vs probit/cloglog 链接；</li>
+<li>二项 vs beta-binomial（检查组内额外离散）；</li>
+<li>保留所有 <span class="math-inline">\(\beta\)</span> 抽样并明确 LD50 不可解释 vs 以科学理由限制 <span class="math-inline">\(\beta>0\)</span>；</li>
+<li>报告不同实际剂量对比下的绝对风险差，避免只依赖 LD50；</li>
+<li>网格准确后验、HMC 与联合正态近似的比较。</li>
+</ol>
+<h2>15. 常见误读</h2>
+<ul>
+<li>错：<span class="math-inline">\(P(\beta>0)=0.999\)</span> 表示“99.9%的动物会死亡”。<br>对：它是斜率为正的后验概率。</li>
+<li>错：LD50 的后验均值就是最佳剂量。<br>对：LD50 是毒性曲线的派生量；<span class="math-inline">\(\beta\)</span> 接近0时均值会被长尾支配，而且它不是治疗推荐剂量。</li>
+<li>错：第4章正态近似给出0.95，所以准确后验的大于0.999一定错了。<br>对：小样本联合后验偏斜，正态近似在方向概率和比值型派生量上可能很差。</li>
+<li>错：弱信息先验使斜率变小，就是“人为压低药物毒性”。<br>对：它约束小样本似然允许的极端曲线；是否合理须通过先验预测和敏感性分析说明。</li>
+<li>错：观察比例为0%和100%，对应真实概率就是0和1。<br>对：每组只有5只，真实概率仍有很大不确定性。</li>
+</ul>
+<hr>
+<h1>案例2　Newcomb 灯速测量：异常值与稳健模型</h1>
+<h2>1. 案例背景</h2>
+<p>Simon Newcomb 于1882年测量光通过7442米所需时间。原书使用66次测量，结果记录为相对24,800纳秒的偏差。直方图中大部分数据形成近似对称的一簇，但有两个异常低值。</p>
+<p>原书先“有意不恰当地”把66个值当作来自同一正态分布，以展示：贝叶斯后验计算正确，并不保证模型正确。</p>
+<h2>2. 研究问题</h2>
+<ol>
+<li>在正态测量模型下，平均偏差 <span class="math-inline">\(\mu\)</span> 和测量波动 <span class="math-inline">\(\sigma\)</span> 是多少？</li>
+<li>两个极低观测能否由该正态模型合理产生？</li>
+<li>如果正态模型失配，应删除异常值，还是改用重尾/污染模型？</li>
+<li>结论对观测模型有多敏感？</li>
+</ol>
+<p>医学类比包括实验室重复检测、生物标志物测量、仪器校准以及中心实验室质控。</p>
+<h2>3. 数据与样本量</h2>
+<ul>
+<li>总测量次数：<span class="math-inline">\(n=66\)</span>；</li>
+<li>原书报告样本均值：<span class="math-inline">\(\bar y=26.2\)</span>；</li>
+<li>样本标准差：<span class="math-inline">\(s=10.8\)</span>；</li>
+<li>最小观测：-44；</li>
+<li>当前公认物理真值换算到该偏差尺度为33.0。</li>
+</ul>
+<p>原书正文没有逐项列出66个数值。复现代码因此读取经过核对的 <code>newcomb.csv</code>，要求一列名为 <code>y</code>；不要从直方图反推或凭记忆手工补值。</p>
+<h2>4. 初始正态模型与先验</h2>
+<p><div class="math-display">\[
+y_i\mid\mu,\sigma^2\overset{ind}{\sim}N(\mu,\sigma^2),
+\qquad
+p(\mu,\sigma^2)\propto(\sigma^2)^{-1}.
+\]</div></p>
+<p>等价地可理解为在 <span class="math-inline">\((\mu,\log\sigma)\)</span> 上取平坦先验。该模型假设所有66次测量独立、同分布、对称且尾部为正态。它没有“异常值机制”。</p>
+<p>给定这组先验，条件后验为：</p>
+<p><div class="math-display">\[
+\sigma^2\mid y\sim\operatorname{Inv-}\chi^2(n-1,s^2),
+\qquad
+\mu\mid\sigma^2,y\sim N(\bar y,\sigma^2/n),
+\]</div></p>
+<p>边际上 <span class="math-inline">\(\mu\)</span> 服从以 <span class="math-inline">\(\bar y\)</span> 为中心、尺度 <span class="math-inline">\(s/\sqrt n\)</span>、自由度 <span class="math-inline">\(n-1\)</span> 的 t 分布。</p>
+<h2>5. 原书结果</h2>
+<ul>
+<li>正态模型下，<span class="math-inline">\(\mu\)</span> 的中央95%后验区间为23.6至28.8；</li>
+<li>1000次后验模拟得到后验中位数26.2、中央95%区间23.6至28.9，与解析结果一致；</li>
+<li>公认真值33.0落在区间之外。</li>
+</ul>
+<p>这不能解释为“贝叶斯方法失败”。它说明后验推断以观测模型和实验过程为条件；当模型忽略异常测量机制或实验存在系统误差时，可信区间也可能错过真值。</p>
+<h2>6. 后验预测检查：异常值不是看图后随意删除</h2>
+<p>对每次后验抽样 <span class="math-inline">\((\mu^{(s)},\sigma^{(s)})\)</span>，生成与原实验同样大小的复制数据：</p>
+<p><div class="math-display">\[
+y_i^{rep,(s)}\sim N(\mu^{(s)},\sigma^{2(s)}),\quad i=1,\ldots,66.
+\]</div></p>
+<p>然后比较真实数据与复制数据的统计量。</p>
+<h3>最小值检查</h3>
+<p>原书生成20组后验预测复制数据。每组复制数据的最小值都远高于真实最小值-44，说明正态模型无法产生原数据的极端低尾。原书建议考虑非对称污染正态模型或对称长尾模型。</p>
+<h3>为什么样本方差不是好检查量</h3>
+<p>真实样本方差为115.5。原书以200次复制数据比较方差，后验预测 p 值接近0.5。因为样本方差是该正态模型的充分统计量，在非信息先验下，模型会自动围绕观察方差拟合；这项检查几乎没有能力发现由异常低值造成的形状失配。</p>
+<h3>中央部分的不对称性</h3>
+<p>原书使用</p>
+<p><div class="math-display">\[
+T(y,\mu)=|y_{(61)}-\mu|-|y_{(6)}-\mu|
+\]</div></p>
+<p>检查约10%至90%范围内的对称性，200次复制得到后验预测 p 值0.26。也就是说，中间90%左右的数据没有显示难以由抽样波动解释的不对称；主要问题在极端尾部。</p>
+<p>后验预测 p 值不是“模型为真的概率”，也不是传统零假设 p 值。应优先看观察统计量与复制分布相差多远，而不只看某个阈值。</p>
+<h2>7. 稳健实现方案</h2>
+<h3>方案A：Student-t 测量模型</h3>
+<p><div class="math-display">\[
+y_i\sim t_\nu(\mu,\sigma).
+\]</div></p>
+<p>重尾分布允许少数远离中心的值，但不会把它们自动删除。原书第17章练习明确要求用 <span class="math-inline">\(t_2\)</span> 模型分析该数据，并检查拟合。实践中可固定若干 <span class="math-inline">\(\nu\)</span> 作敏感性分析，或给 <span class="math-inline">\(\nu\)</span> 合理先验。</p>
+<h3>方案B：污染正态混合模型</h3>
+<p><div class="math-display">\[
+y_i\sim(1-\epsilon)N(\mu,\sigma^2)+
+\epsilon N(\mu+\delta,\kappa^2\sigma^2),\quad\kappa>1.
+\]</div></p>
+<p>它明确表示大多数测量来自常规过程，少数来自高方差或偏移的污染过程。参数更多，66次测量未必能同时稳定识别 <span class="math-inline">\(\epsilon,\delta,\kappa\)</span>，因此必须使用科学上合理的先验并检查标签/可识别性。</p>
+<p>“直接删除两个最低值”只能作为预先定义质控规则或透明敏感性分析。若因为它们影响结论才删除，会低估不确定性并造成选择性分析。</p>
+<h2>8. R/Stan 实现</h2>
+<p>先在 R 中读取并核对数据：</p>
+<pre><code class="language-r"># Reproducibility: Newcomb speed-of-light example
+# Date: 2026-08-28; random seed: 42
+library(cmdstanr)
+library(posterior)
+library(bayesplot)
+
+set.seed(42)
+dat &lt;- read.csv(&quot;newcomb.csv&quot;)  # one numeric column named y
+stopifnot(names(dat) == &quot;y&quot;, nrow(dat) == 66, !anyNA(dat$y))
+stopifnot(abs(mean(dat$y) - 26.2) &lt; 0.1)
+stopifnot(abs(sd(dat$y) - 10.8) &lt; 0.1, min(dat$y) == -44)
+
+stan_data &lt;- list(N = nrow(dat), y = dat$y)
+fit_normal &lt;- cmdstan_model(&quot;newcomb_normal.stan&quot;)$sample(
+  data = stan_data, seed = 42, chains = 4, parallel_chains = 4,
+  iter_warmup = 1000, iter_sampling = 2000
+)
+fit_t2 &lt;- cmdstan_model(&quot;newcomb_t2.stan&quot;)$sample(
+  data = stan_data, seed = 42, chains = 4, parallel_chains = 4,
+  iter_warmup = 1000, iter_sampling = 2000, adapt_delta = 0.99
+)
+
+# 后验预测最小值；观察值-44应叠加到图中。
+yrep_n &lt;- posterior::as_draws_matrix(fit_normal$draws(&quot;y_rep&quot;))
+yrep_t &lt;- posterior::as_draws_matrix(fit_t2$draws(&quot;y_rep&quot;))
+min_rep_n &lt;- apply(yrep_n, 1, min)
+min_rep_t &lt;- apply(yrep_t, 1, min)
+mean(min_rep_n &lt;= min(dat$y))
+mean(min_rep_t &lt;= min(dat$y))
+bayesplot::ppc_stat(dat$y, yrep_n[1:500, ], stat = &quot;min&quot;)
+bayesplot::ppc_stat(dat$y, yrep_t[1:500, ], stat = &quot;min&quot;)
+</code></pre>
+<p><code>newcomb_normal.stan</code>：</p>
+<pre><code class="language-stan">data {
+  int&lt;lower=1&gt; N;
+  vector[N] y;
+}
+parameters {
+  real mu;
+  real&lt;lower=0&gt; sigma;
+}
+model {
+  // Proper weak priors for a modern implementation; center/scale must be
+  // checked by prior predictive simulation on the recorded ns scale.
+  mu ~ normal(30, 30);
+  sigma ~ student_t(3, 0, 20);
+  y ~ normal(mu, sigma);
+}
+generated quantities {
+  array[N] real y_rep;
+  for (i in 1:N) y_rep[i] = normal_rng(mu, sigma);
+}
+</code></pre>
+<p><code>newcomb_t2.stan</code>：</p>
+<pre><code class="language-stan">data {
+  int&lt;lower=1&gt; N;
+  vector[N] y;
+}
+parameters {
+  real mu;
+  real&lt;lower=0&gt; sigma;
+}
+model {
+  mu ~ normal(30, 30);
+  sigma ~ student_t(3, 0, 20);
+  y ~ student_t(2, mu, sigma);
+}
+generated quantities {
+  array[N] real y_rep;
+  for (i in 1:N) y_rep[i] = student_t_rng(2, mu, sigma);
+}
+</code></pre>
+<p>这些弱先验不是原书非信息先验的数值复刻；它们是可计算的现代模板，必须通过先验预测确认不会对该纳秒偏差尺度施加不合理限制。若目标是复刻原书23.6至28.8的解析区间，应直接使用 t 分布公式或明确实现 <span class="math-inline">\(p(\mu,\sigma^2)\propto1/\sigma^2\)</span>，不要混称为同一个模型。</p>
+<h2>9. 诊断与比较</h2>
+<p>两个模型均须检查 <span class="math-inline">\(\hat R\)</span>、有效样本量、轨迹图、divergence 和尾部 ESS。模型拟合则至少检查：</p>
+<ul>
+<li><code>min(y)</code>：极低尾；</li>
+<li>低分位数与高分位数差：尾部不对称；</li>
+<li>中位数和中央90%跨度：中心位置与主体离散；</li>
+<li>一次复制数据的直方图/经验分布与原数据叠加；</li>
+<li>真实真值33.0已知时，预测或校准偏差。</li>
+</ul>
+<p>不要用同一数据上的 posterior predictive p 值把模型“判为通过”。正常模型和 t 模型的比较应结合科学解释、后验预测图，以及在预测任务明确时使用留一法预测指标；稳健模型的优势是能解释尾部，不是自动获得更高的似然。</p>
+<h2>10. 结果解读</h2>
+<p>正态模型给出的 <span class="math-inline">\(\mu\)</span> 区间很窄，却错过已知真值；最小值的后验预测检查又显示模型几乎无法生成真实低尾。这两个事实共同说明：主要不确定性不是计算误差，而是观测模型和实验过程的系统性问题。</p>
+<p>t 模型会降低极端值对 <span class="math-inline">\(\mu\)</span> 和 <span class="math-inline">\(\sigma\)</span> 的支配，并通常产生更符合尾部的复制数据。但若两个异常值都朝同一方向，单纯对称 t 分布仍可能不足；污染过程或实验阶段的系统偏移更符合机制时，应建模该机制。稳健分析不是“让结果接近已知真值”的技巧，而是让模型容纳实验上合理的异常生成过程。</p>
+<h2>11. 医学研究迁移</h2>
+<p>在实验室或临床测量研究中，异常值可能来自：</p>
+<ul>
+<li>样本溶血、污染、仪器漂移或批次效应；</li>
+<li>录入/单位错误；</li>
+<li>真正罕见的患者亚群；</li>
+<li>重复测量中的个体内相关；</li>
+<li>检测上限或下限造成的截尾。</li>
+</ul>
+<p>处理顺序应是：先核查数据来源与预设质控规则；再画原始数据；拟合常规模型并做针对性后验预测检查；随后使用重尾、混合、截尾或层次模型；最后报告结论对模型与异常值规则的敏感性。不能把所有离群值都视为错误，也不能把明显录入错误当成重尾随机变量保留。</p>
+<h2>12. 可直接改写进论文的统计学方法段</h2>
+<blockquote>
+<p>连续测量值首先采用正态测量模型分析，并对总体位置与尺度参数设置预先规定的弱信息先验。通过从后验预测分布生成与原实验相同样本量的复制数据，比较最小值、中央分位数跨度及尾部不对称性，以评价模型拟合。鉴于初始检查提示极端低尾，预先规定 Student-t 重尾模型作为稳健性分析，并比较两种模型下总体位置估计及后验预测表现。所有模型使用4条 Hamiltonian Monte Carlo 链拟合，通过 <span class="math-inline">\(\hat R\)</span>、有效样本量、发散和轨迹图评价计算可靠性。</p>
+</blockquote>
+<h2>13. 医学论文结果段模板</h2>
+<blockquote>
+<p>共获得66次测量，均值为26.2，标准差为10.8，最小值为-44。正态模型下总体位置参数的后验[中位数/均值]为[待运行]，95%可信区间为[待运行]。观察最小值位于正态模型后验预测分布的极端尾部，<span class="math-inline">\(P\{\min(y^{rep})\le-44\mid y\}\)</span> 为[待运行]，提示正态模型不能充分描述低尾。Student-t 模型下总体位置参数为[待运行]（95%可信区间[待运行]），最小值后验预测检查为[待运行]，模型拟合[改善/未改善，待运行]。结论在替代先验和[污染模型/预设质控排除]分析中[一致/改变，待运行]。</p>
+</blockquote>
+<p>若使用原书非信息先验解析结果，可单独写：</p>
+<blockquote>
+<p>在独立同分布正态模型及 <span class="math-inline">\(p(\mu,\sigma^2)\propto1/\sigma^2\)</span> 先验下，<span class="math-inline">\(\mu\)</span> 的后验中位数为26.2，中央95%可信区间为23.6至28.9（模拟结果）。然而，后验预测复制数据无法重现观察到的极端低值，提示该区间依赖的正态模型不充分。</p>
+</blockquote>
+<h2>14. 敏感性分析</h2>
+<ol>
+<li>正态 vs 固定 <span class="math-inline">\(\nu=2,4,7\)</span> 的 Student-t；</li>
+<li>给 <span class="math-inline">\(\nu\)</span> 设置合理先验并检查其可识别性；</li>
+<li>对称 t vs 非对称污染正态；</li>
+<li>全部数据 vs 仅依据预设实验质控规则排除的分析；</li>
+<li>原书非信息先验 vs 合理弱信息先验；</li>
+<li>独立同分布模型 vs 加入实验批次/测量顺序效应；</li>
+<li>检查最小值、尾差、中央跨度等多个具有明确科学意义的统计量，而非只看方差。</li>
+</ol>
+<h2>15. 常见误读</h2>
+<ul>
+<li>错：95%可信区间没覆盖真值，说明贝叶斯可信区间只有95%时才会偶然错一次。<br>对：这里有明确模型失配；不能把它简单归为覆盖率中的5%。</li>
+<li>错：异常值令结果不好看，删除即可。<br>对：先判断数据错误、真实异质性或不同生成机制，并透明报告规则和敏感性。</li>
+<li>错：后验预测 p 值接近0.5，所以模型整体正确。<br>对：方差检查接近0.5，却没有发现最小值的严重问题；模型检查取决于检查量。</li>
+<li>错：t 模型一定正确。<br>对：两个异常值同向时，非对称污染或系统误差可能更合理。</li>
+<li>错：MCMC全部收敛就能信任结果。<br>对：收敛只说明计算器探索了指定模型的后验，不能验证模型与实验过程。</li>
+</ul>
+<hr>
+<h1>两个案例合并后的医学研究报告框架</h1>
+<h2>报告的最小完整集合</h2>
+<table>
+<thead>
+<tr>
+<th>模块</th>
+<th>剂量-死亡案例</th>
+<th>连续测量/异常值案例</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>研究设计</td>
+<td>剂量组数、每组动物数、随机/同笼结构</td>
+<td>测量次数、对象数、重复/批次结构</td>
+</tr>
+<tr>
+<td>数据模型</td>
+<td>Binomial-Logistic</td>
+<td>Normal；稳健分析用 Student-t/污染模型</td>
+</tr>
+<tr>
+<td>主要 estimand</td>
+<td>各剂量死亡概率、指定剂量差、LD50</td>
+<td>总体位置、测量尺度、尾部预测</td>
+</tr>
+<tr>
+<td>先验</td>
+<td>原尺度、标准化方法及来源</td>
+<td>位置/尺度/尾部或污染参数先验</td>
+</tr>
+<tr>
+<td>后验摘要</td>
+<td>中位数、95% CrI、<span class="math-inline">\(P(\beta>0)\)</span>、临床阈值概率</td>
+<td>中位数、95% CrI、后验预测尾概率</td>
+</tr>
+<tr>
+<td>派生量风险</td>
+<td><span class="math-inline">\(\beta\approx0\)</span> 导致 LD50 长尾</td>
+<td>异常值使 <span class="math-inline">\(\mu,\sigma\)</span> 与区间失真</td>
+</tr>
+<tr>
+<td>模型检查</td>
+<td>每剂量复制死亡数、额外离散</td>
+<td>最小值、分位数、尾部不对称</td>
+</tr>
+<tr>
+<td>敏感性</td>
+<td>先验、链接函数、beta-binomial</td>
+<td>正态/t/污染、质控规则、批次效应</td>
+</tr>
+<tr>
+<td>临床解释</td>
+<td>绝对死亡概率，不只报斜率</td>
+<td>测量偏差及可行动的质控含义</td>
+</tr>
+</tbody></table>
+<h2>推荐的结果叙述顺序</h2>
+<ol>
+<li>先报告样本量、剂量组或测量结构和原始数据；</li>
+<li>报告主要效应的后验中位数及95%可信区间；</li>
+<li>报告达到方向或临床阈值的后验概率；</li>
+<li>把相对/模型尺度结果翻译成实际剂量下的绝对概率或原测量单位；</li>
+<li>单列派生参数（如 LD50），说明条件化与尾部问题；</li>
+<li>报告 MCMC 诊断；</li>
+<li>报告有针对性的后验预测检查，而不是笼统说“拟合良好”；</li>
+<li>报告先验、观测模型、异常值/额外离散敏感性；</li>
+<li>最后区分统计证据、动物或实验室意义、临床意义和外推限制。</li>
+</ol>
+<h2>本批最重要的三句话</h2>
+<ol>
+<li><strong>联合后验不是若干个互不相关的“估计±误差”；派生参数必须逐次从联合后验计算。</strong></li>
+<li><strong>LD50 在斜率接近0或方向为负时会失去稳定解释，必须先报告剂量方向概率，再条件汇总。</strong></li>
+<li><strong>计算收敛不能拯救错误模型；异常值应通过实验核查、后验预测和稳健模型处理，而不是事后随意删除。</strong></li>
+</ol>
+<hr>
+<h2>原书核对位置</h2>
+<ul>
+<li>第3章 §3.2：Newcomb 灯速测量、正态模型与 <span class="math-inline">\(\mu\)</span> 的解析/模拟后验；</li>
+<li>第3章表3.1及 §3.7：20只动物、4个剂量组、生物测定 Logistic 模型、二维网格后验与 LD50；</li>
+<li>第4章 §4.1：生物测定联合正态近似及其对 <span class="math-inline">\(P(\beta>0)\)</span> 和 LD50 尾部的失真；</li>
+<li>第6章 §6.3：灯速数据的后验预测复制、最小值、方差和中央不对称检查；</li>
+<li>第16章 §16.3：标准化后的 Cauchy 弱信息先验及生物测定斜率收缩；</li>
+<li>第17章练习4、5、7：灯速数据的稳健模型、污染模型和 <span class="math-inline">\(t_2\)</span> 模型任务。</li>
+</ul>
+<p>本章不把练习中要求读者计算、但原书正文没有给答案的数值写成“原书结果”。</p>
+<p class="back"><a href="#top">返回目录 ↑</a></p></section>
+<section class="batch" id="batch-3"><div class="batch-label">第 3 批</div><h1>第3批：层次模型与 Meta 分析</h1>
+<blockquote>
+<p>原书范围：《Bayesian Data Analysis》第3版第5章，重点为表5.1-5.5及图5.1-5.8。本文面向医学初学者。凡标为“现代实现”的内容是对原模型的 Stan/R 改写，不冒充原书运行结果。</p>
+</blockquote>
+<h2>0. 先抓住核心：为什么要用层次模型</h2>
+<p>医学数据常有“患者属于中心、中心属于同类中心”或“单项试验属于一组相似试验”的结构。对每个单位单独分析（不汇总）会让小样本结果过度波动；把所有单位当成完全相同（完全汇总）又会抹掉真实差异。层次模型让各单位保留自己的参数，同时从共同总体借用信息，形成<strong>部分汇总</strong>。</p>
+<table>
+<thead>
+<tr>
+<th>策略</th>
+<th>数学含义</th>
+<th>优点</th>
+<th>主要风险</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>不汇总</td>
+<td>每个单位参数彼此无关</td>
+<td>不强迫单位相同</td>
+<td>小样本估计不稳定，易出现极端值</td>
+</tr>
+<tr>
+<td>完全汇总</td>
+<td>所有单位共用同一参数</td>
+<td>精度高、模型简单</td>
+<td>忽略异质性，区间可能过窄</td>
+</tr>
+<tr>
+<td>部分汇总</td>
+<td>单位参数来自共同分布</td>
+<td>在个体信息与总体信息间折中</td>
+<td>依赖交换性、总体分布和异质性先验</td>
+</tr>
+</tbody></table>
+<p>“收缩”不是把结果人为改成平均数。样本越少、标准误越大，向总体均值收缩越强；样本越大、信息越精确，原始估计保留越多。</p>
+<hr>
+<h1>1. 大鼠肿瘤发生率：Beta-Binomial 层次模型</h1>
+<h2>1.1 背景与研究问题</h2>
+<p>为评价药物，研究者对F344雌性大鼠进行动物实验。本例关注零剂量对照组发生子宫内膜间质息肉的概率。当前实验14只大鼠中4只发生肿瘤；另有70个相似历史对照实验。</p>
+<p>研究问题有两层：</p>
+<ol>
+<li>当前实验的真实肿瘤概率是多少？</li>
+<li>71组实验各自的真实肿瘤率如何在承认组间差异的同时互相借用信息？</li>
+</ol>
+<h2>1.2 数据</h2>
+<ul>
+<li>历史实验：70组；各组以“肿瘤数/总数”记录，原始计数完整列于原书表5.1。</li>
+<li>当前实验：4/14，粗发生比例为0.286。</li>
+<li>70个历史粗比例的样本均值为0.136，样本标准差为0.103。</li>
+<li>分析单位是“实验组”，组内数据是二项计数；不是71只动物。</li>
+</ul>
+<h2>1.3 三种汇总方式</h2>
+<p>**不汇总：**分别估计每个实验的 <span class="math-inline">\(\theta_j\)</span>，小组的区间很宽，0/20之类的观测容易被误读成真实风险为0。</p>
+<p>**完全汇总：**假定所有组共享同一个风险 <span class="math-inline">\(\theta\)</span>，会忽略实验条件、批次和动物群体造成的组间差异。</p>
+<p><strong>部分汇总：</strong></p>
+<p><div class="math-display">\[
+y_j\mid\theta_j\sim\mathrm{Binomial}(n_j,\theta_j),\qquad
+\theta_j\mid\alpha,\beta\sim\mathrm{Beta}(\alpha,\beta).
+\]</div></p>
+<p>各组风险不同，但来自共同的Beta总体；因此相似历史组可以给当前组提供信息。</p>
+<h2>1.4 近似分析与完整贝叶斯分析</h2>
+<p>原书先用70个历史粗比例的均值和标准差做矩估计，得到 <span class="math-inline">\((\alpha,\beta)=(1.4,8.6)\)</span>。把它固定后，当前组后验为：</p>
+<p><div class="math-display">\[
+\theta_{71}\mid y\sim\mathrm{Beta}(1.4+4,8.6+10)=\mathrm{Beta}(5.4,18.6).
+\]</div></p>
+<p>原书给出的后验均值为0.223，后验标准差为0.083。它比4/14=0.286低，因为历史经验表明当前观测偏高。这只是以点估计固定超参数的近似做法，不是完整贝叶斯分析，而且若再用同一历史数据估计前70组，会产生“数据使用两次”和低估超参数不确定性的问题。</p>
+<p>完整模型把 <span class="math-inline">\(\alpha,\beta\)</span> 也视为未知。原书采用</p>
+<p><div class="math-display">\[
+p(\alpha,\beta)\propto(\alpha+\beta)^{-5/2},
+\]</div></p>
+<p>等价于在 <span class="math-inline">\((\alpha/(\alpha+\beta),(\alpha+\beta)^{-1/2})\)</span> 尺度上均匀。原书强调这是特定分析中的弥散超先验，而非普遍“客观”选择；必须检查后验是否正常化。条件后验为</p>
+<p><div class="math-display">\[
+\theta_j\mid\alpha,\beta,y_j\sim
+\mathrm{Beta}(\alpha+y_j,\beta+n_j-y_j).
+\]</div></p>
+<p>原书通过二维网格计算超参数边际后验，再抽取1000组联合后验样本。后验在 <span class="math-inline">\((\log(\alpha/\beta),\log(\alpha+\beta))\)</span> 尺度上的众数约为 <span class="math-inline">\((-1.75,2.8)\)</span>，对应约 <span class="math-inline">\((\alpha,\beta)=(2.4,14.0)\)</span>；网格后验均值为 <span class="math-inline">\(E(\alpha\mid y)=2.4\)</span>、<span class="math-inline">\(E(\beta\mid y)=14.3\)</span>。这些不是当前实验肿瘤率的均值。</p>
+<h2>1.5 结果解读</h2>
+<p>图5.4给出71组风险的后验中位数和95%区间。小样本的粗比例被更明显地拉向总体肿瘤率；精确信息更多的组收缩较少。正确医学解释是：</p>
+<blockquote>
+<p>在假定71组实验具有交换性且组间风险服从共同Beta分布时，各组结果互相借用信息。当前组4/14的粗肿瘤比例为28.6%；固定历史矩估计超参数的近似分析得到后验均值22.3%、后验标准差8.3%。完整层次分析进一步传播了历史总体分布参数的不确定性。</p>
+</blockquote>
+<p>不能据此说“药物导致22.3%的肿瘤”：该组为零剂量对照，且模型本身没有提供药物与肿瘤的因果比较。</p>
+<h2>1.6 现代 Stan 实现（模板）</h2>
+<pre><code class="language-stan">data {
+  int&lt;lower=1&gt; J;
+  array[J] int&lt;lower=0&gt; y;
+  array[J] int&lt;lower=0&gt; n;
+}
+parameters {
+  real&lt;lower=0, upper=1&gt; m; // 总体平均风险
+  real&lt;lower=0&gt; kappa;      // Beta集中度
+  vector&lt;lower=0, upper=1&gt;[J] theta;
+}
+model {
+  // 现代弱信息先验示例；不是原书(5.9)的逐字实现
+  m ~ beta(1, 1);
+  kappa ~ lognormal(log(10), 1);
+  theta ~ beta(m * kappa, (1 - m) * kappa);
+  y ~ binomial(n, theta);
+}
+</code></pre>
+<p>R侧可用 <code>cmdstanr</code> 拟合，并汇总 <code>theta</code>、<code>m</code>、<code>kappa</code>。如需严格复现原书超先验，应在Stan中加入变换后的对应密度与Jacobian，并独立验证。</p>
+<h2>1.7 诊断、敏感性与局限</h2>
+<ul>
+<li>现代MCMC至少报告4链、迭代与预热次数、<span class="math-inline">\(\hat R\)</span>、bulk/tail ESS、发散和轨迹图。</li>
+<li>对集中度参数优先检查长尾和采样效率；有发散时调整参数化和 <code>adapt_delta</code>，不能只增加迭代。</li>
+<li>比较原书超先验、对 <code>kappa</code> 的lognormal/half-normal等合理先验。</li>
+<li>做先验预测：先验能否产生医学上荒谬的大量接近0或1的组风险？</li>
+<li>若历史组与当前组来自不同实验室、年代或饲养条件，交换性可能不成立；应加入实验室/年代协变量、折扣历史信息，或分层建模。</li>
+<li>本文未用Stan重跑原始71组，因此不另报图5.4中各组精确后验区间。</li>
+</ul>
+<hr>
+<h1>2. 八所学校：正态层次模型与部分汇总</h1>
+<h2>2.1 背景与数据</h2>
+<p>八所高中分别开展随机实验，评价短期辅导对SAT-V成绩的影响。每校使用PSAT-M和PSAT-V作协变量调整，得到近似正态的治疗效应估计 <span class="math-inline">\(y_j\)</span> 和标准误 <span class="math-inline">\(\sigma_j\)</span>。每校样本量均超过30人，但原书表5.2只报告汇总效应与标准误，未在该表给出精确人数。</p>
+<table>
+<thead>
+<tr>
+<th>学校</th>
+<th align="right">效应估计</th>
+<th align="right">标准误</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A</td>
+<td align="right">28</td>
+<td align="right">15</td>
+</tr>
+<tr>
+<td>B</td>
+<td align="right">8</td>
+<td align="right">10</td>
+</tr>
+<tr>
+<td>C</td>
+<td align="right">-3</td>
+<td align="right">16</td>
+</tr>
+<tr>
+<td>D</td>
+<td align="right">7</td>
+<td align="right">11</td>
+</tr>
+<tr>
+<td>E</td>
+<td align="right">-1</td>
+<td align="right">9</td>
+</tr>
+<tr>
+<td>F</td>
+<td align="right">1</td>
+<td align="right">11</td>
+</tr>
+<tr>
+<td>G</td>
+<td align="right">18</td>
+<td align="right">10</td>
+</tr>
+<tr>
+<td>H</td>
+<td align="right">12</td>
+<td align="right">18</td>
+</tr>
+</tbody></table>
+<p>原书说明SAT-V约增加8分相当于多答对约1题。医学类比是8个临床中心各自报告同一干预的调整后效应及标准误。</p>
+<h2>2.2 完全合并、不合并和部分汇总</h2>
+<p>不汇总时，A校约为28.4（SE 14.9），但没有利用其他七校均较小的信息。完全汇总假定 <span class="math-inline">\(\theta_1=\cdots=\theta_8\)</span>，在平坦先验下共同效应后验均值7.7、SE 4.1、95%后验区间约[-0.5, 15.9]。检验共同效应的 <span class="math-inline">\(\chi^2=4.6\)</span>，小于7个自由度，但“不显著”并不证明异质性精确等于0。</p>
+<p>层次模型为：</p>
+<p><div class="math-display">\[
+y_j\mid\theta_j\sim N(\theta_j,\sigma_j^2),\qquad
+\theta_j\mid\mu,\tau\sim N(\mu,\tau^2).
+\]</div></p>
+<p>原书对 <span class="math-inline">\(\mu\)</span> 和 <span class="math-inline">\(\tau\)</span> 使用相互独立的均匀先验。<span class="math-inline">\(\mu\)</span> 是学校总体平均效应，<span class="math-inline">\(\tau\)</span> 是学校间真实效应标准差。</p>
+<h2>2.3 原书结果</h2>
+<p>原书用200次后验模拟得到表5.3：</p>
+<table>
+<thead>
+<tr>
+<th>学校</th>
+<th align="right">2.5%</th>
+<th align="right">25%</th>
+<th align="right">中位数</th>
+<th align="right">75%</th>
+<th align="right">97.5%</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A</td>
+<td align="right">-2</td>
+<td align="right">7</td>
+<td align="right">10</td>
+<td align="right">16</td>
+<td align="right">31</td>
+</tr>
+<tr>
+<td>B</td>
+<td align="right">-5</td>
+<td align="right">3</td>
+<td align="right">8</td>
+<td align="right">12</td>
+<td align="right">23</td>
+</tr>
+<tr>
+<td>C</td>
+<td align="right">-11</td>
+<td align="right">2</td>
+<td align="right">7</td>
+<td align="right">11</td>
+<td align="right">19</td>
+</tr>
+<tr>
+<td>D</td>
+<td align="right">-7</td>
+<td align="right">4</td>
+<td align="right">8</td>
+<td align="right">11</td>
+<td align="right">21</td>
+</tr>
+<tr>
+<td>E</td>
+<td align="right">-9</td>
+<td align="right">1</td>
+<td align="right">5</td>
+<td align="right">10</td>
+<td align="right">18</td>
+</tr>
+<tr>
+<td>F</td>
+<td align="right">-7</td>
+<td align="right">2</td>
+<td align="right">6</td>
+<td align="right">10</td>
+<td align="right">28</td>
+</tr>
+<tr>
+<td>G</td>
+<td align="right">-1</td>
+<td align="right">7</td>
+<td align="right">10</td>
+<td align="right">15</td>
+<td align="right">26</td>
+</tr>
+<tr>
+<td>H</td>
+<td align="right">-6</td>
+<td align="right">3</td>
+<td align="right">8</td>
+<td align="right">13</td>
+<td align="right">33</td>
+</tr>
+</tbody></table>
+<p>关键结论：</p>
+<ul>
+<li><span class="math-inline">\(p(\tau\mid y)\)</span> 在0处最高；<span class="math-inline">\(\tau>10\)</span> 的密度不到0处的一半，<span class="math-inline">\(P(\tau>25)\approx0\)</span>。但不能把 <span class="math-inline">\(\tau\)</span> 固定为后验众数0，否则会忽略异质性不确定性并过度汇总。</li>
+<li>各校后验中位数收缩到5-10分之间，但区间仍比完全汇总的共同区间更宽。</li>
+<li>A校效应达到28分的后验概率小于10%，而单独分析会给出约50%。</li>
+<li>200次抽样中22次出现任一学校最大效应超过28.4，故原书以 <span class="math-inline">\(22/200\approx0.11\)</span> 估计该概率。</li>
+<li><span class="math-inline">\(P(\theta_A>\theta_C\mid y)=141/200=0.705\)</span>。这只是温和证据，不能说A“确定优于”C。</li>
+</ul>
+<h2>2.4 医学解释</h2>
+<p>把学校换成医院中心：A中心观察效应很大，但标准误也大。层次模型判断其一部分可能是抽样波动，因此向跨中心平均效应收缩；同时没有强迫所有中心完全一样。临床报告应同时给总体平均、中心间异质性、中心特异效应和新中心预测，而不是按原始点估计排名。</p>
+<h2>2.5 Stan 实现</h2>
+<pre><code class="language-stan">data {
+  int&lt;lower=1&gt; J;
+  vector[J] y;
+  vector&lt;lower=0&gt;[J] se;
+}
+parameters {
+  real mu;
+  real&lt;lower=0&gt; tau;
+  vector[J] z;
+}
+transformed parameters {
+  vector[J] theta = mu + tau * z; // 非中心化
+}
+model {
+  mu ~ normal(0, 50);
+  tau ~ normal(0, 20);            // 截断于tau&gt;0的弱信息先验示例
+  z ~ std_normal();
+  y ~ normal(theta, se);
+}
+generated quantities {
+  real theta_new = normal_rng(mu, tau);
+}
+</code></pre>
+<p>上述先验是现代弱信息示例，不等同于原书不适定上界的均匀先验。8组数据对 <span class="math-inline">\(\tau\)</span> 的先验可能敏感，必须比较 half-normal、half-t 等方案；不要使用极小参数的 inverse-gamma(0.001,0.001)并称其“无信息”。</p>
+<h2>2.6 MCMC诊断与模型检查</h2>
+<ul>
+<li>层次模型可能出现漏斗几何；优先采用非中心化参数化，并报告发散。</li>
+<li><span class="math-inline">\(\hat R<1.01\)</span> 只能说明链间混合，没有证明模型合理；还需检查ESS、轨迹图和能量诊断。</li>
+<li>后验预测检查应比较模拟数据与观测数据的均值、最大值、最小值、学校间离散程度。</li>
+<li>检查正态交换性；若中心有明确不同的干预版本、患者构成或剂量，应加入协变量，而非盲目交换。</li>
+</ul>
+<hr>
+<h1>3. 22项β受体阻滞剂试验：贝叶斯随机效应 Meta 分析</h1>
+<h2>3.1 背景、数据与效应方向</h2>
+<p>原书汇总Yusuf等（1985）的22项随机临床试验。每项试验将心肌梗死患者随机分到β受体阻滞剂组或对照组，结局为死亡。各研究死亡率约3%-21%，多数点估计提示治疗有益，但单项研究常未达到传统“统计显著”。</p>
+<p>原书表5.4的原始事件数据如下（对照组死亡/总数；治疗组死亡/总数）：</p>
+<table>
+<thead>
+<tr>
+<th align="right">研究</th>
+<th align="right">对照</th>
+<th align="right">治疗</th>
+<th align="right">原始log OR</th>
+<th align="right">SE</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="right">1</td>
+<td align="right">3/39</td>
+<td align="right">3/38</td>
+<td align="right">0.028</td>
+<td align="right">0.850</td>
+</tr>
+<tr>
+<td align="right">2</td>
+<td align="right">14/116</td>
+<td align="right">7/114</td>
+<td align="right">-0.741</td>
+<td align="right">0.483</td>
+</tr>
+<tr>
+<td align="right">3</td>
+<td align="right">11/93</td>
+<td align="right">5/69</td>
+<td align="right">-0.541</td>
+<td align="right">0.565</td>
+</tr>
+<tr>
+<td align="right">4</td>
+<td align="right">127/1520</td>
+<td align="right">102/1533</td>
+<td align="right">-0.246</td>
+<td align="right">0.138</td>
+</tr>
+<tr>
+<td align="right">5</td>
+<td align="right">27/365</td>
+<td align="right">28/355</td>
+<td align="right">0.069</td>
+<td align="right">0.281</td>
+</tr>
+<tr>
+<td align="right">6</td>
+<td align="right">6/52</td>
+<td align="right">4/59</td>
+<td align="right">-0.584</td>
+<td align="right">0.676</td>
+</tr>
+<tr>
+<td align="right">7</td>
+<td align="right">152/939</td>
+<td align="right">98/945</td>
+<td align="right">-0.512</td>
+<td align="right">0.139</td>
+</tr>
+<tr>
+<td align="right">8</td>
+<td align="right">48/471</td>
+<td align="right">60/632</td>
+<td align="right">-0.079</td>
+<td align="right">0.204</td>
+</tr>
+<tr>
+<td align="right">9</td>
+<td align="right">37/282</td>
+<td align="right">25/278</td>
+<td align="right">-0.424</td>
+<td align="right">0.274</td>
+</tr>
+<tr>
+<td align="right">10</td>
+<td align="right">188/1921</td>
+<td align="right">138/1916</td>
+<td align="right">-0.335</td>
+<td align="right">0.117</td>
+</tr>
+<tr>
+<td align="right">11</td>
+<td align="right">52/583</td>
+<td align="right">64/873</td>
+<td align="right">-0.213</td>
+<td align="right">0.195</td>
+</tr>
+<tr>
+<td align="right">12</td>
+<td align="right">47/266</td>
+<td align="right">45/263</td>
+<td align="right">-0.039</td>
+<td align="right">0.229</td>
+</tr>
+<tr>
+<td align="right">13</td>
+<td align="right">16/293</td>
+<td align="right">9/291</td>
+<td align="right">-0.593</td>
+<td align="right">0.425</td>
+</tr>
+<tr>
+<td align="right">14</td>
+<td align="right">45/883</td>
+<td align="right">57/858</td>
+<td align="right">0.282</td>
+<td align="right">0.205</td>
+</tr>
+<tr>
+<td align="right">15</td>
+<td align="right">31/147</td>
+<td align="right">25/154</td>
+<td align="right">-0.321</td>
+<td align="right">0.298</td>
+</tr>
+<tr>
+<td align="right">16</td>
+<td align="right">38/213</td>
+<td align="right">33/207</td>
+<td align="right">-0.135</td>
+<td align="right">0.261</td>
+</tr>
+<tr>
+<td align="right">17</td>
+<td align="right">12/122</td>
+<td align="right">28/251</td>
+<td align="right">0.141</td>
+<td align="right">0.364</td>
+</tr>
+<tr>
+<td align="right">18</td>
+<td align="right">6/154</td>
+<td align="right">8/151</td>
+<td align="right">0.322</td>
+<td align="right">0.553</td>
+</tr>
+<tr>
+<td align="right">19</td>
+<td align="right">3/134</td>
+<td align="right">6/174</td>
+<td align="right">0.444</td>
+<td align="right">0.717</td>
+</tr>
+<tr>
+<td align="right">20</td>
+<td align="right">40/218</td>
+<td align="right">32/209</td>
+<td align="right">-0.218</td>
+<td align="right">0.260</td>
+</tr>
+<tr>
+<td align="right">21</td>
+<td align="right">43/364</td>
+<td align="right">27/391</td>
+<td align="right">-0.591</td>
+<td align="right">0.257</td>
+</tr>
+<tr>
+<td align="right">22</td>
+<td align="right">39/674</td>
+<td align="right">22/680</td>
+<td align="right">-0.608</td>
+<td align="right">0.272</td>
+</tr>
+</tbody></table>
+<p>定义 <span class="math-inline">\(\theta_j=\log(OR_j)\)</span>，其中OR为治疗相对对照的死亡优势比。因此 <span class="math-inline">\(\theta_j<0\)</span>（OR&lt;1）表示治疗降低死亡优势；正值表示治疗方向不利。</p>
+<h2>3.2 完全合并、不合并和部分汇总</h2>
+<ul>
+<li>不汇总：分别解读22项试验，低事件小研究区间极宽，无法形成稳定总体判断。</li>
+<li>完全汇总：令所有研究 <span class="math-inline">\(\theta_j=\mu\)</span>，会把研究间异质性精确设为0。原书指出，其OR区间[0.70, 0.85]异常狭窄。</li>
+<li>部分汇总：研究可交换但不必相同，估计研究总体平均和研究间变异，并预测一个新的可交换研究。</li>
+</ul>
+<h2>3.3 原书模型与先验</h2>
+<p>每项研究的经验log OR和近似方差为：</p>
+<p><div class="math-display">\[
+y_j=\log\frac{y_{1j}}{n_{1j}-y_{1j}}-
+\log\frac{y_{0j}}{n_{0j}-y_{0j}},
+\]</div></p>
+<p><div class="math-display">\[
+\sigma_j^2=\frac1{y_{1j}}+\frac1{n_{1j}-y_{1j}}+
+\frac1{y_{0j}}+\frac1{n_{0j}-y_{0j}}.
+\]</div></p>
+<p>然后拟合：</p>
+<p><div class="math-display">\[
+y_j\mid\theta_j\sim N(\theta_j,\sigma_j^2),\qquad
+\theta_j\mid\mu,\tau\sim N(\mu,\tau^2).
+\]</div></p>
+<p>原书把 <span class="math-inline">\(\sigma_j\)</span> 当作已知；除少数外，每个治疗组人数均超过50，因此认为近似足够。对 <span class="math-inline">\(\mu\)</span> 与 <span class="math-inline">\(\tau\)</span> 使用局部均匀超先验。若任一2x2格为0，可考虑0.5连续性校正；本表没有零死亡格。</p>
+<h2>3.4 原书结果（5000次后验抽样）</h2>
+<table>
+<thead>
+<tr>
+<th>估计量（log OR尺度）</th>
+<th align="right">2.5%</th>
+<th align="right">25%</th>
+<th align="right">中位数</th>
+<th align="right">75%</th>
+<th align="right">97.5%</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>总体均值 <span class="math-inline">\(\mu\)</span></td>
+<td align="right">-0.37</td>
+<td align="right">-0.29</td>
+<td align="right">-0.25</td>
+<td align="right">-0.20</td>
+<td align="right">-0.11</td>
+</tr>
+<tr>
+<td>异质性SD <span class="math-inline">\(\tau\)</span></td>
+<td align="right">0.02</td>
+<td align="right">0.08</td>
+<td align="right">0.13</td>
+<td align="right">0.18</td>
+<td align="right">0.31</td>
+</tr>
+<tr>
+<td>新研究效应 <span class="math-inline">\(\tilde\theta\)</span></td>
+<td align="right">-0.58</td>
+<td align="right">-0.34</td>
+<td align="right">-0.25</td>
+<td align="right">-0.17</td>
+<td align="right">0.11</td>
+</tr>
+</tbody></table>
+<p>将总体均值中位数指数化：<span class="math-inline">\(\exp(-0.25)\approx0.78\)</span>；95%可信区间约为 <span class="math-inline">\(\exp(-0.37)=0.69\)</span> 至 <span class="math-inline">\(\exp(-0.11)=0.90\)</span>。可解释为：在模型与纳入研究成立的条件下，平均研究中的死亡优势比后验中位数约0.78，整体方向支持降低死亡。</p>
+<p>但是新研究的95%预测区间在OR尺度约为 <span class="math-inline">\(\exp(-0.58)=0.56\)</span> 至 <span class="math-inline">\(\exp(0.11)=1.12\)</span>，跨过1。原书指出，新研究真实效应为正（治疗增加死亡概率方向）的后验概率略高于10%。这不与“总体平均有益”矛盾：平均效应的不确定性小于单个新环境的预测不确定性。</p>
+<p><span class="math-inline">\(\tau\)</span> 的后验密度峰值非零，但0附近仍合理，0处密度只比峰值约低25%。其后验中位数0.13相对许多研究的SE较小，因此研究效应明显收缩，尤其是研究1、6、18等不精确研究。不能把“异质性不显著”解释为 <span class="math-inline">\(\tau=0\)</span>。</p>
+<h2>3.5 医学结果解读</h2>
+<p>临床上最重要的是分清三个问题：</p>
+<ol>
+<li>**平均效应 <span class="math-inline">\(\mu\)</span>：**在可交换研究总体中，β受体阻滞剂平均是否降低死亡？本例答案倾向是。</li>
+<li>**既有研究效应 <span class="math-inline">\(\theta_j\)</span>：**每个已观察研究的真实效应是多少？小研究被更多收缩。</li>
+<li>**新研究效应 <span class="math-inline">\(\tilde\theta\)</span>：**在新的类似人群中可能观察到什么真实效应？其区间明显更宽，并存在不利方向概率。</li>
+</ol>
+<p>不能把OR=0.78直接说成“死亡风险下降22%”。OR与风险比不同；只有结局较罕见时才可能近似。若要临床绝对获益，还需指定基线死亡风险并换算风险差/NNT，同时传播不确定性。</p>
+<h2>3.6 现代 Stan 实现：汇总数据正态近似</h2>
+<pre><code class="language-stan">data {
+  int&lt;lower=1&gt; J;
+  vector[J] y;                 // 各研究log OR
+  vector&lt;lower=0&gt;[J] se;
+}
+parameters {
+  real mu;
+  real&lt;lower=0&gt; tau;
+  vector[J] z;
+}
+transformed parameters {
+  vector[J] theta = mu + tau * z;
+}
+model {
+  mu ~ normal(0, 1.5);
+  tau ~ normal(0, 0.5);       // 弱信息示例，需做敏感性分析
+  z ~ std_normal();
+  y ~ normal(theta, se);
+}
+generated quantities {
+  real theta_new = normal_rng(mu, tau);
+  real OR_mean = exp(mu);
+  real OR_new = exp(theta_new);
+}
+</code></pre>
+<p>若从2x2原始计数直接建模，可对两组死亡数使用二项似然，并以研究基线log odds为干扰参数、治疗效应为层次参数；这能避免正态近似，但模型和先验更复杂。</p>
+<h2>3.7 森林图应该怎样画和读</h2>
+<p>推荐一张图同时展示：</p>
+<ul>
+<li>每项研究原始log OR/OR及95%区间（浅色）；</li>
+<li>每项研究部分汇总后的后验中位数及95%可信区间（深色）；</li>
+<li>总体平均效应 <span class="math-inline">\(\mu\)</span> 的菱形；</li>
+<li>新研究效应 <span class="math-inline">\(\tilde\theta\)</span> 的预测区间，单独标成“预测”，不可与均值区间混淆；</li>
+<li>OR轴上以1为无效线；注明OR&lt;1有利于治疗。</li>
+</ul>
+<p>小研究的后验点会明显向总体中心移动且区间缩短，但森林图不能只显示收缩后的结果，否则读者无法看见原始证据。原书表5.4提供各研究后验分位数；如需复刻森林图，应直接录入完整表并校验，而不是从图像目测。本文未重跑模型，因此不新增与原书表5.4不同的研究级数值。</p>
+<h2>3.8 MCMC、异质性、预测与敏感性</h2>
+<ul>
+<li>报告链数、迭代、预热、<span class="math-inline">\(\hat R\)</span>、ESS、发散和MCSE；重点检查 <span class="math-inline">\(\tau\)</span> 和 <code>theta_new</code>。</li>
+<li>比较原书局部均匀先验与half-normal、half-t等合理异质性先验。</li>
+<li>比较正态近似模型与二项似然模型；对低事件研究尤为重要。</li>
+<li>检查正态随机效应的重尾替代（如Student-t），评估异常研究影响。</li>
+<li>留一研究分析：观察总体效应与 <span class="math-inline">\(\tau\)</span> 是否由某个大研究主导。</li>
+<li>研究选择标准、发表偏倚和报告偏倚不是层次模型自动解决的；需另作偏倚评估。</li>
+<li>若人群、剂量、随访或时代差异可解释异质性，应预先指定Meta回归，而不是仅假定无条件交换。</li>
+<li>新研究预测应在log OR和OR尺度报告；若用于决策，还应结合基线风险给出绝对效应。</li>
+</ul>
+<hr>
+<h1>4. 可直接用于医学论文的报告文本</h1>
+<h2>4.1 统计学方法段（通用层次模型）</h2>
+<blockquote>
+<p>对各研究（或中心）的效应估计采用贝叶斯层次模型。第 <span class="math-inline">\(j\)</span> 个单位的观测效应 <span class="math-inline">\(y_j\)</span> 以已知标准误 <span class="math-inline">\(\sigma_j\)</span> 的正态分布建模，即 <span class="math-inline">\(y_j\sim N(\theta_j,\sigma_j^2)\)</span>；单位真实效应设为来自总体分布 <span class="math-inline">\(\theta_j\sim N(\mu,\tau^2)\)</span>，其中 <span class="math-inline">\(\mu\)</span> 表示总体平均效应，<span class="math-inline">\(\tau\)</span> 表示单位间异质性。报告参数后验中位数、95%可信区间、效应方向及达到预设临床阈值的后验概率，并给出一个新的可交换单位的95%后验预测区间。采用4条链进行MCMC抽样，报告迭代和预热次数；通过 <span class="math-inline">\(\hat R\)</span>、有效样本量、轨迹图及发散检查计算可靠性。通过替代异质性先验、似然分布和留一单位分析评价稳健性。</p>
+</blockquote>
+<p>实际投稿时必须把链数、迭代数、软件版本、具体先验和临床阈值补成真实值，不能照抄占位描述。</p>
+<h2>4.2 β受体阻滞剂 Meta 分析结果段（基于原书结果）</h2>
+<blockquote>
+<p>共纳入22项随机试验，结局为心肌梗死后死亡。以治疗相对对照的log优势比为效应量，负值表示治疗方向有利。贝叶斯层次模型估计总体平均log OR的后验中位数为-0.25（95%可信区间-0.37至-0.11），对应OR约0.78（95%可信区间约0.69至0.90）。研究间标准差 <span class="math-inline">\(\tau\)</span> 的后验中位数为0.13（95%可信区间0.02至0.31），提示研究间差异总体较小但并非已知为零。一个新的可交换研究的log OR后验预测中位数为-0.25，95%预测区间为-0.58至0.11，对应OR约0.78（约0.56至1.12）；原书报告新研究真实效应处于不利方向的后验概率略高于10%。</p>
+</blockquote>
+<h2>4.3 大鼠肿瘤结果段（仅限原书近似分析）</h2>
+<blockquote>
+<p>当前对照实验14只大鼠中4只发生肿瘤，粗发生比例为28.6%。70个历史实验粗发生比例的均值为13.6%、标准差为10.3%。以历史矩估计得到的Beta(1.4, 8.6)作为固定先验时，当前实验风险的后验分布为Beta(5.4, 18.6)，后验均值为22.3%，后验标准差为8.3%。该结果是固定超参数的近似分析；完整贝叶斯层次分析应同时传播历史总体分布参数的不确定性。</p>
+</blockquote>
+<h2>4.4 八所学校医学化结果段</h2>
+<blockquote>
+<p>八个独立单位的原始效应估计范围为-3至28，标准误为9至18。完全汇总模型给出的共同效应为7.7（后验标准差4.1；95%后验区间约-0.5至15.9），但该模型把单位间异质性固定为0。层次模型下，各单位效应后验中位数收缩至5-10，95%可信区间仍反映异质性不确定性。以单位A为例，其效应后验中位数为10，95%可信区间为-2至31；A效应达到28的后验概率低于10%。单位A效应大于单位C的后验概率约为70.5%，不足以支持确定性排名。</p>
+</blockquote>
+<hr>
+<h1>5. 常见误读清单</h1>
+<ol>
+<li><strong>“收缩后中心差异变小，所以原始数据被修改了。”</strong> 错。观测未变；改变的是对潜在真实效应的估计。</li>
+<li><strong>“<span class="math-inline">\(\tau\)</span> 的众数或检验结果为0，所以所有中心完全相同。”</strong> 错。数据可能只是无法精确辨认较小异质性。</li>
+<li><strong>“总体OR可信区间不跨1，所以任何新医院都有效。”</strong> 错。新研究预测区间通常更宽，本例跨1。</li>
+<li><strong>“OR 0.78等于死亡风险降低22%。”</strong> 一般错误。OR不是风险比，更不是绝对风险差。</li>
+<li><strong>“单项研究未显著，所以没有价值。”</strong> 错。层次模型利用其方向和精度贡献联合推断。</li>
+<li><strong>“交换性意味着研究完全相同。”</strong> 错。它表示在给定模型信息后，研究标签本身不预示系统性高低；仍允许 <span class="math-inline">\(\tau>0\)</span>。</li>
+<li><strong>“95%可信区间包含95%的患者。”</strong> 错。它描述参数后验不确定性，不是个体结局范围。</li>
+<li><strong>“MCMC收敛证明模型正确。”</strong> 错。收敛只针对计算；模型假设仍需后验预测和专业判断。</li>
+<li><strong>“历史数据越多越好。”</strong> 错。若历史与当前不交换，强借用会造成偏倚。</li>
+<li><strong>“部分汇总后可以按中心后验均值放心排名。”</strong> 错。排名也有后验不确定性，且易受病例组合和模型设定影响。</li>
+</ol>
+<hr>
+<h1>6. 本批学习结论</h1>
+<p>三例形成一条完整医学学习线：</p>
+<p><div class="math-display">\[
+\text{多组发生率（Beta-Binomial）}
+\rightarrow
+\text{多中心连续效应（正态层次模型）}
+\rightarrow
+\text{多试验死亡结局（贝叶斯Meta分析）}.
+\]</div></p>
+<p>真正需要带到医学论文中的，不只是总体平均效应，而是：原始数据、单位效应、收缩、异质性、超参数不确定性、新研究预测、先验敏感性和模型检查。平均效应回答“总体上怎样”，预测分布才更接近“下一个类似中心可能怎样”。</p>
+<h2>原书数值核对说明</h2>
+<p>本文的案例数据与原书结果取自PDF页117-143（书内页102-128）的表5.1-5.5及相邻正文。表5.5文本抽取时首行2.5%分位出现排版断裂，结合表格列位与随后OR区间说明核定为-0.37。未进行独立Stan重跑，因此现代代码仅作为实现模板，所有新计算仅限明确展示的指数换算并标注为约值。</p>
+<p class="back"><a href="#top">返回目录 ↑</a></p></section>
+<section class="batch" id="batch-4"><div class="batch-label">第 4 批</div><h1>第4批：模型检查与模型比较</h1>
+<blockquote>
+<p>面向医学初学者的《Bayesian Data Analysis》第3版案例讲解。原书定位：第6章“Model checking”（书页141–164，PDF页156–179）与第7章“Evaluating, comparing, and expanding models”（书页165–196，PDF页180–211）。本文重点核对书页157–161、165–182（PDF页172–176、180–197）。</p>
+</blockquote>
+<h2>0. 先记住三句话</h2>
+<ol>
+<li><strong>模型检查</strong>问的是：“这个模型能否生成与真实数据相似的数据？”不是“模型为真的概率是多少”。</li>
+<li><strong>模型比较</strong>问的是：“在明确的预测任务下，哪个模型对新数据预测得更好？”不是“哪个模型揭示了因果关系”。</li>
+<li>一个模型可以通过若干检查但仍然是错的；两个模型也可能都拟合不好，只是其中一个相对没那么差。</li>
+</ol>
+<p>后验预测检查的基本操作是：从后验分布抽取参数，再由这些参数生成复制数据。</p>
+<p><div class="math-display">\[
+\theta^{(s)}\sim p(\theta\mid y),\qquad
+y^{\mathrm{rep},(s)}\sim p(y^{\mathrm{rep}}\mid\theta^{(s)}).
+\]</div></p>
+<p>选择一个能暴露潜在问题的检验量（test statistic/test quantity）<span class="math-inline">\(T\)</span>，将真实值 <span class="math-inline">\(T(y)\)</span> 与复制值 <span class="math-inline">\(T(y^{\mathrm{rep}})\)</span> 的分布比较。常用尾部面积为</p>
+<p><div class="math-display">\[
+p_B=\Pr\{T(y^{\mathrm{rep}})\ge T(y)\mid y\}.
+\]</div></p>
+<p>方向也可以反过来，因此报告时必须说明使用的是“≥”还是“≤”。</p>
+<hr>
+<h2>1. 八所学校：后验预测检查</h2>
+<h3>1.1 背景</h3>
+<p>八所学校分别进行SAT辅导试验。可用数据只有每所学校的处理效应估计 <span class="math-inline">\(y_j\)</span> 及其已知标准误 <span class="math-inline">\(\sigma_j\)</span>，而没有学生个体数据：</p>
+<table>
+<thead>
+<tr>
+<th>学校</th>
+<th align="right">A</th>
+<th align="right">B</th>
+<th align="right">C</th>
+<th align="right">D</th>
+<th align="right">E</th>
+<th align="right">F</th>
+<th align="right">G</th>
+<th align="right">H</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>效应估计 <span class="math-inline">\(y_j\)</span></td>
+<td align="right">28</td>
+<td align="right">8</td>
+<td align="right">-3</td>
+<td align="right">7</td>
+<td align="right">-1</td>
+<td align="right">1</td>
+<td align="right">18</td>
+<td align="right">12</td>
+</tr>
+<tr>
+<td>标准误 <span class="math-inline">\(\sigma_j\)</span></td>
+<td align="right">15</td>
+<td align="right">10</td>
+<td align="right">16</td>
+<td align="right">11</td>
+<td align="right">9</td>
+<td align="right">11</td>
+<td align="right">10</td>
+<td align="right">18</td>
+</tr>
+</tbody></table>
+<p>层次正态模型为：</p>
+<p><div class="math-display">\[
+y_j\mid\theta_j\sim N(\theta_j,\sigma_j^2),\qquad
+\theta_j\mid\mu,\tau\sim N(\mu,\tau^2).
+\]</div></p>
+<p>原书模型还采用 <span class="math-inline">\((\mu,\tau)\)</span> 的均匀超先验。书页159列出四项主要假设：效应估计在给定真实效应和已知标准误下呈正态；学校效应可交换；学校真实效应呈正态总体分布；<span class="math-inline">\((\mu,\tau)\)</span> 使用均匀超先验。</p>
+<p>医学迁移：把“学校”替换成“医院/研究”，把SAT效应替换成治疗效应，就得到多中心研究或贝叶斯Meta分析。</p>
+<h3>1.2 检查目标与检验量</h3>
+<p>这里不是重新问“平均治疗效应是多少”，而是问模型是否能再现八个观测效应的整体形态。书中使用四个检验量：</p>
+<p><div class="math-display">\[
+T_1=\max_j y_j=28,\quad T_2=\min_j y_j=-3,
+\]</div></p>
+<p><div class="math-display">\[
+T_3=\operatorname{mean}(y)=8.75,\quad
+T_4=\operatorname{sd}(y)\approx10.39.
+\]</div></p>
+<ul>
+<li>最大值检查模型是否把最强阳性结果压缩得过度；</li>
+<li>最小值检查模型能否生成阴性或接近无效的中心；</li>
+<li>均值检查总体位置；</li>
+<li>标准差检查观测结果的离散程度。</li>
+</ul>
+<h3>1.3 后验预测实现</h3>
+<p>原书从后验分布中取200组 <span class="math-inline">\((\theta,\mu,\tau)\)</span>，每组生成</p>
+<p><div class="math-display">\[
+y_j^{\mathrm{rep}}\sim N(\theta_j,\sigma_j^2),\quad j=1,\ldots,8.
+\]</div></p>
+<p>然后对每个复制数据集计算四个检验量。原书图6.12（书页161，PDF页176）给出的后验预测p值为：</p>
+<table>
+<thead>
+<tr>
+<th>检验量</th>
+<th align="right">观测值</th>
+<th align="right">图6.12的 <span class="math-inline">\(p_B\)</span></th>
+</tr>
+</thead>
+<tbody><tr>
+<td><span class="math-inline">\(\max(y)\)</span></td>
+<td align="right">28</td>
+<td align="right">0.54</td>
+</tr>
+<tr>
+<td><span class="math-inline">\(\min(y)\)</span></td>
+<td align="right">-3</td>
+<td align="right">0.19</td>
+</tr>
+<tr>
+<td><span class="math-inline">\(\operatorname{mean}(y)\)</span></td>
+<td align="right">8.75</td>
+<td align="right">0.50</td>
+</tr>
+<tr>
+<td><span class="math-inline">\(\operatorname{sd}(y)\)</span></td>
+<td align="right">10.39</td>
+<td align="right">0.78</td>
+</tr>
+</tbody></table>
+<p>这些值均不处于极端尾部。原书结论是：模型生成的结果与实际观察相似，真实数据在模型预测分布中是典型的。书中200次复制得到的单校假想观测范围约为 -48 至63分，也被作者视为该领域知识下仍可接受的范围。</p>
+<h3>1.4 R/Stan代码</h3>
+<p>下面代码可用八个汇总值复现分析思想。因为先验参数化及有限随机模拟会影响小数，运行得到的p值不必与图6.12逐位相同；提高复制数比机械追求200次模拟的相同随机数更合理。</p>
+<pre><code class="language-stan">data {
+  int&lt;lower=1&gt; J;
+  vector[J] y;
+  vector&lt;lower=0&gt;[J] sigma;
+}
+parameters {
+  real mu;
+  real&lt;lower=0&gt; tau;
+  vector[J] z;
+}
+transformed parameters {
+  vector[J] theta = mu + tau * z;
+}
+model {
+  // 现代复现采用适度宽松的正规/半正规先验；
+  // 若要严格复刻原书，应另行实现其均匀超先验。
+  mu ~ normal(0, 50);
+  tau ~ normal(0, 25);
+  z ~ std_normal();
+  y ~ normal(theta, sigma);
+}
+generated quantities {
+  vector[J] y_rep;
+  for (j in 1:J) y_rep[j] = normal_rng(theta[j], sigma[j]);
+}
+</code></pre>
+<pre><code class="language-r">library(cmdstanr)
+library(posterior)
+
+y &lt;- c(28, 8, -3, 7, -1, 1, 18, 12)
+se &lt;- c(15, 10, 16, 11, 9, 11, 10, 18)
+fit &lt;- mod$sample(
+  data = list(J = 8, y = y, sigma = se),
+  chains = 4, parallel_chains = 4,
+  iter_warmup = 1000, iter_sampling = 2000,
+  seed = 20260828
+)
+
+yr &lt;- as_draws_matrix(fit$draws(&quot;y_rep&quot;))
+Trep &lt;- cbind(
+  maximum = apply(yr, 1, max),
+  minimum = apply(yr, 1, min),
+  average = rowMeans(yr),
+  SD = apply(yr, 1, sd)
+)
+Tobs &lt;- c(maximum=max(y), minimum=min(y), average=mean(y), SD=sd(y))
+p_upper &lt;- colMeans(sweep(Trep, 2, Tobs, `&gt;=`))
+</code></pre>
+<p>应同时检查 <span class="math-inline">\(\hat R\)</span>、有效样本量、轨迹图及发散。后验预测图应画出每个 <span class="math-inline">\(T(y^{rep})\)</span> 的直方图/密度，并用竖线标出 <span class="math-inline">\(T(y)\)</span>。</p>
+<h3>1.5 图形解读与边界</h3>
+<ul>
+<li><span class="math-inline">\(p_B=0.54\)</span> 不表示“模型有54%的概率正确”；它表示在当前模型和后验下，复制数据的最大值达到或超过观测最大值的比例约为54%。</li>
+<li><span class="math-inline">\(p_B=0.19\)</span> 也不是传统意义上“未显著所以接受模型”。它提示最小值略偏一侧，但没有强烈冲突。</li>
+<li>后验预测p值通常不是均匀分布，而且由于数据既用于拟合又用于检查，往往较保守、偏向0.5，不能机械套用0.05阈值。</li>
+<li>四项检查通过，只能说明这四个方面未发现明显失拟。偏态、学校间结构、异常中心等未被检验量覆盖的问题仍可能存在。</li>
+<li>原书强调：其他合理模型也可能同样拟合良好，却给出不同推断，因此还需先验和似然敏感性分析。</li>
+</ul>
+<h3>1.6 医学论文写法</h3>
+<p><strong>方法段示例</strong></p>
+<blockquote>
+<p>我们采用正态-正态贝叶斯层次模型综合各中心效应估计。通过后验预测检查评估模型拟合：每次从联合后验分布抽取中心真实效应并按各中心已知标准误生成复制数据，比较复制数据与观察数据的最大值、最小值、均值及中心间标准差。报告单侧后验预测尾部概率，并结合图形和临床合理范围判断失拟，不采用固定0.05阈值作二元判定。</p>
+</blockquote>
+<p><strong>结果段示例（按原书数据）</strong></p>
+<blockquote>
+<p>四个观测检验量均位于后验预测分布的非极端区域。最大效应、最小效应、平均效应和中心间标准差的后验预测尾部概率分别为0.54、0.19、0.50和0.78，未见模型在总体位置、离散程度或极端中心方面存在明显失拟。但该判断仅针对预设检验量，且不排除其他模型获得相似拟合而产生不同推断。</p>
+</blockquote>
+<hr>
+<h2>2. 疼痛缓解评分：为什么要使用分箱残差</h2>
+<h3>2.1 背景与原始资料限制</h3>
+<p>原书图6.11（书页158，PDF页173）展示疼痛缓解评分模型的残差。评分为离散有序结局：图注写为0=无缓解至5=完全缓解；书页157正文却写成0、1、2、3、4，二者存在一处范围不一致，应以原始研究或数据字典核实，不能自行猜定。</p>
+<p>本书此处只给方法示意图和文字解释，没有在该节提供可直接重建的患者级数据、样本量、协变量、完整模型公式或参数估计。因此本案例可复现<strong>方法</strong>，不能仅凭本书精确复现图6.11的点、误差界限或数值结论。</p>
+<h3>2.2 检查目标</h3>
+<p>回归模型给出条件均值</p>
+<p><div class="math-display">\[
+g(x_i,\theta)=E(y_i\mid x_i,\theta),
+\]</div></p>
+<p>一次后验抽样下的贝叶斯实现残差为</p>
+<p><div class="math-display">\[
+r_i=y_i-g(x_i,\theta).
+\]</div></p>
+<p>对于0–5之类离散评分，<span class="math-inline">\(y_i\)</span> 只能取整数，因此普通“残差对拟合值”图天然形成条纹。条纹本身不等于模型错，也会遮蔽系统性偏差。</p>
+<p>分箱残差的做法是按预测值（或其他检查变量）<span class="math-inline">\(w_i\)</span> 排序，分成约等人数的 <span class="math-inline">\(K\)</span> 个箱；原书图6.11使用20个等大小箱。每箱计算</p>
+<p><div class="math-display">\[
+\bar w_k=\frac1{n_k}\sum_{i\in k}w_i,qquad
+\bar r_k=\frac1{n_k}\sum_{i\in k}r_i.
+\]</div></p>
+<p>再把真实 <span class="math-inline">\(\bar r_k\)</span> 与复制数据中的</p>
+<p><div class="math-display">\[
+\bar r_k^{rep}=\frac1{n_k}\sum_{i\in k}
+\{y_i^{rep}-E(y_i\mid x_i,\theta)\}
+\]</div></p>
+<p>比较。每箱数据足够多时，平均残差在模型下近似以0为中心、近似正态，因而更易解释。</p>
+<h3>2.3 原书图形结论</h3>
+<p>图6.11显示平均预测误差数值不大，但存在一致的弯曲模式：</p>
+<ul>
+<li>低预测值区域，预测“过低”（实际值倾向高于预测，平均残差偏正）；</li>
+<li>高预测值区域，预测“过高”（实际值倾向低于预测，平均残差偏负）。</li>
+</ul>
+<p>虚线是模型下约95%的参考界限。重点不是单个点是否越界，而是多个箱呈现连贯方向性模式。这提示均值函数可能过陡、连接函数或函数形式不合适，或遗漏非线性/关键协变量。即使总体平均残差接近0，正负偏差也可能互相抵消。</p>
+<h3>2.4 通用R实现模板</h3>
+<p>下例假设已有患者级数据 <code>dat</code>、观测评分 <code>score</code>，以及后验抽样产生的期望值矩阵 <code>mu_draw</code> 和复制评分矩阵 <code>yrep_draw</code>（行=抽样，列=患者）。它是方法模板，不是原书数据复现。</p>
+<pre><code class="language-r">S &lt;- nrow(mu_draw)
+K &lt;- 20
+
+# 用一次后验抽样展示实现残差；正式检查应覆盖多次抽样的不确定性
+s &lt;- 1
+w &lt;- mu_draw[s, ]
+bin &lt;- cut(rank(w, ties.method = &quot;first&quot;),
+           breaks = seq(0, length(w), length.out = K + 1),
+           include.lowest = TRUE, labels = FALSE)
+
+obs &lt;- data.frame(
+  bin = 1:K,
+  fitted = tapply(w, bin, mean),
+  residual = tapply(dat$score - w, bin, mean)
+)
+
+# 保持同一抽样内的参数、复制结局和分箱定义相配
+rep_bin_mean &lt;- matrix(NA_real_, S, K)
+for (s in seq_len(S)) {
+  ws &lt;- mu_draw[s, ]
+  bs &lt;- cut(rank(ws, ties.method = &quot;first&quot;),
+            breaks = seq(0, length(ws), length.out = K + 1),
+            include.lowest = TRUE, labels = FALSE)
+  rs &lt;- yrep_draw[s, ] - ws
+  rep_bin_mean[s, ] &lt;- tapply(rs, bs, mean)
+}
+
+bounds &lt;- t(apply(rep_bin_mean, 2, quantile, c(.025, .975)))
+obs$lo &lt;- bounds[, 1]
+obs$hi &lt;- bounds[, 2]
+</code></pre>
+<p>如果结局确为有序评分，主分析宜考虑有序Logistic/Probit模型，而不是仅把评分当连续正态结局。应根据临床问题同时检查各评分等级概率、极端等级比例与校准，而不能只看条件均值残差。</p>
+<h3>2.5 医学迁移</h3>
+<p>适用情境包括疼痛评分、NYHA分级、肿瘤缓解等级、Likert量表和器官损伤等级。建议至少补充：</p>
+<ul>
+<li>每个预测风险/期望评分区间内的校准；</li>
+<li>各等级的预测比例与观测比例；</li>
+<li>高风险或重症患者子组的局部失拟；</li>
+<li>若存在重复测量，按患者而不是按单次记录进行复制或交叉验证。</li>
+</ul>
+<p><strong>方法段示例</strong></p>
+<blockquote>
+<p>为评估有序疼痛评分模型的系统性校准偏差，我们按后验期望评分将观测分为20个等频区间，计算各区间平均实现残差，并与后验预测复制数据所得的95%参考范围比较。检查重点为残差随预测值的连续模式，而非单个残差或固定显著性阈值。</p>
+</blockquote>
+<p><strong>结果段示例（忠实于原书定性结论）</strong></p>
+<blockquote>
+<p>平均预测误差总体较小，但分箱残差呈一致的弯曲趋势：低预测评分区间的模型预测偏低，而高预测评分区间的模型预测偏高，提示当前均值结构可能存在系统性失拟。由于原书未提供患者级数据和完整模型，本例无法报告精确残差数值或重新计算参考界限。</p>
+</blockquote>
+<hr>
+<h2>3. 预测评价、交叉验证与信息准则</h2>
+<h3>3.1 背景：总统选举回归作为贯穿案例</h3>
+<p>第7章用Hibbs“bread and peace”模型作为小型线性回归案例。15次美国总统选举的执政党候选人得票率 <span class="math-inline">\(y\)</span>，仅由经济表现 <span class="math-inline">\(x\)</span> 预测：</p>
+<p><div class="math-display">\[
+y_i\sim N(a+bx_i,\sigma^2),\qquad p(a,b,\log\sigma)\propto1.
+\]</div></p>
+<p>书中最大似然/最小二乘估计为 <span class="math-inline">\((\hat a,\hat b,\hat\sigma)=(45.9,3.2,3.6)\)</span>。该数据在书中用于讲清“训练集拟合好”与“对新数据预测好”的区别，而不是医学或因果案例。</p>
+<p>医学迁移：用15个研究中心拟合连续结局预测模型，或用基线指标预测治疗后指标。若数据有时间顺序、中心聚类或重复测量，不能照搬随机逐点LOO；验证切分必须模拟真实使用场景。</p>
+<h3>3.2 评价目标与指标</h3>
+<p>对概率预测，原书以对数预测密度为通用评分：</p>
+<p><div class="math-display">\[
+\log p(y_i\mid\theta).
+\]</div></p>
+<p>后验平均后的逐点训练数据预测密度为</p>
+<p><div class="math-display">\[
+\mathrm{lppd}=
+\sum_{i=1}^n\log\left[\frac1S\sum_{s=1}^S
+p(y_i\mid\theta^{(s)})\right].
+\]</div></p>
+<p>它在用于拟合的同一数据上计算，通常高估样本外预测能力。主要校正途径：</p>
+<ul>
+<li><strong>AIC</strong>：以最大似然点估计为起点，用参数个数 <span class="math-inline">\(k\)</span> 校正；不适合强先验和复杂层次模型。</li>
+<li><strong>DIC</strong>：以某个后验点估计及“有效参数数”校正；后验不能由均值代表时可能异常，且受参数化影响。</li>
+<li><strong>WAIC</strong>：对后验分布积分，逐点估计有效参数数；原书更推荐 <span class="math-inline">\(p_{WAIC2}=\sum_i\mathrm{Var}_{post}[\log p(y_i\mid\theta)]\)</span>。</li>
+<li><strong>LOO-CV</strong>：每次留出一个数据点，用其余数据拟合后预测被留出的点；直观但可能计算昂贵，且依赖如何定义“一个数据点”。</li>
+<li><strong>BIC</strong>：目标是近似边际似然而非样本外预测，因此不能把它与AIC/WAIC/LOO当作同一问题的不同版本。</li>
+</ul>
+<p>在本书采用的deviance标度下，AIC/DIC/WAIC/<span class="math-inline">\(-2\mathrm{elpd}\)</span> <strong>越低表示估计的预测准确性越高</strong>。</p>
+<h3>3.3 选举案例的核对结果</h3>
+<p>原书书页171–177报告：</p>
+<ul>
+<li>后验抽样10,000次；观测数据对数预测密度最大值为 -40.3，后验均值为 -42.0，相差1.7，接近3个参数下渐近理论的 <span class="math-inline">\(3/2\)</span>。</li>
+<li>AIC：<span class="math-inline">\(\widehat{elpd}_{AIC}=-43.3\)</span>，AIC=86.6。</li>
+<li>DIC（以 <span class="math-inline">\(\sigma\)</span> 参数化）：<span class="math-inline">\(p_{DIC}=3.0\)</span>，<span class="math-inline">\(\widehat{elpd}_{DIC}=-43.5\)</span>，DIC=87.0。书中明确说明DIC相关点估计不具参数化不变性。</li>
+<li>WAIC：lppd=-40.9；<span class="math-inline">\(p_{WAIC1}=2.2\)</span>，<span class="math-inline">\(p_{WAIC2}=2.7\)</span>；对应WAIC为86.2或87.2。</li>
+<li>LOO-CV：把模型拟合15次，<span class="math-inline">\(\mathrm{lppd}_{loo}=-43.8\)</span>，deviance标度为87.6，有效参数数约2.9。</li>
+</ul>
+<p>四种结果相近，符合这个简单三参数线性模型的预期。2012年选举可作外部验证，但只有一个新数据点，说明外部验证本身也有抽样不确定性。</p>
+<h3>3.4 八校模型比较：数值与解释</h3>
+<p>书中表7.1（书页179，PDF页194）比较不汇总、完全汇总和层次模型：</p>
+<table>
+<thead>
+<tr>
+<th>指标（越低越好）</th>
+<th align="right">不汇总</th>
+<th align="right">完全汇总</th>
+<th align="right">层次模型</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>AIC</td>
+<td align="right">70.6</td>
+<td align="right">61.4</td>
+<td align="right">不适用</td>
+</tr>
+<tr>
+<td>DIC</td>
+<td align="right">70.6</td>
+<td align="right">61.4</td>
+<td align="right">63.0</td>
+</tr>
+<tr>
+<td>WAIC（<span class="math-inline">\(p_{WAIC2}\)</span>）</td>
+<td align="right">68.2</td>
+<td align="right">61.2</td>
+<td align="right">61.8</td>
+</tr>
+<tr>
+<td>LOO-CV（<span class="math-inline">\(-2\mathrm{lppd}_{loo}\)</span>）</td>
+<td align="right">不适用</td>
+<td align="right">60.8</td>
+<td align="right">62.8</td>
+</tr>
+</tbody></table>
+<p>相应有效参数数为：AIC的8、1；DIC的8、1、2.8；<span class="math-inline">\(p_{WAIC2}\)</span> 的4.0、0.7、1.3；LOO的0.5、1.8（完全汇总、层次模型）。</p>
+<p>不汇总模型的训练拟合最好，但因过拟合校正后，完全汇总在这个数据集上的平均样本外预测表现最好。层次模型仍有科学吸引力：作者不相信真实中心间方差严格等于0，而且观察上A校优于C校；直接断定两校效应完全相同并不令人满意。书中因此仍偏好层次模型，并建议可对 <span class="math-inline">\(\tau\)</span> 使用更具信息性的先验，排除实质上不合理的大异质性。</p>
+<p>不汇总模型无法做“留一学校”预测，因为留出的学校没有任何参数信息可供估计；这不是软件故障，而是模型的预测定义所致。层次模型还必须明确预测任务：</p>
+<ul>
+<li>预测已有中心中的新患者/新测量；或</li>
+<li>预测一个全新中心（需从总体分布重新抽取中心效应）。</li>
+</ul>
+<p>两者的似然分解、数据切分和预测不确定性不同。</p>
+<h3>3.5 现代R实现框架</h3>
+<p>对Stan模型，应在 <code>generated quantities</code> 保存逐观察单位的 <code>log_lik[i]</code>，再用 <code>loo</code> 包比较。以下为框架：</p>
+<pre><code class="language-stan">generated quantities {
+  vector[J] log_lik;
+  for (j in 1:J)
+    log_lik[j] = normal_lpdf(y[j] | theta[j], sigma[j]);
+}
+</code></pre>
+<pre><code class="language-r">library(loo)
+library(posterior)
+
+ll_complete &lt;- as_draws_matrix(fit_complete$draws(&quot;log_lik&quot;))
+ll_hier &lt;- as_draws_matrix(fit_hier$draws(&quot;log_lik&quot;))
+
+loo_complete &lt;- loo(ll_complete)
+loo_hier &lt;- loo(ll_hier)
+loo_compare(loo_complete, loo_hier)
+</code></pre>
+<p>重要说明：上述逐学校条件对数似然更接近“同一批学校的未来观测”问题。若目标是预测全新医院，应积分掉/重新抽取医院效应，并按医院整体留出；患者嵌套医院时，不应随机留出单个患者来声称“外部中心验证”。</p>
+<p>现代实践通常优先PSIS-LOO并检查Pareto <span class="math-inline">\(k\)</span> 诊断；若重要观测的 <span class="math-inline">\(k\)</span> 较高，应精确重拟合、使用K折交叉验证或修改模型。BDA3成书时的代码与当前 <code>loo</code> 接口不同，本文不把后来的PSIS阈值冒充为原书结论。</p>
+<h3>3.6 医学研究中的验证设计</h3>
+<table>
+<thead>
+<tr>
+<th>预期临床使用</th>
+<th>合适的验证单位</th>
+<th>不恰当的做法</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>同一医院未来患者</td>
+<td>患者级留出，可考虑时间切分</td>
+<td>重复测量被随机拆到训练和验证两侧</td>
+</tr>
+<tr>
+<td>新医院患者</td>
+<td>整家医院留出/外部中心验证</td>
+<td>每家医院各随机留一点患者</td>
+</tr>
+<tr>
+<td>未来时间段</td>
+<td>按时间向前验证</td>
+<td>打乱时间后随机K折</td>
+</tr>
+<tr>
+<td>新研究的Meta分析预测</td>
+<td>整项研究留出</td>
+<td>把同一研究的结局拆分留出</td>
+</tr>
+<tr>
+<td>空间疾病风险</td>
+<td>区域块交叉验证</td>
+<td>将相邻区域当独立点随机留出</td>
+</tr>
+</tbody></table>
+<p>预测表现还应根据临床任务报告判别、校准、决策效用等。平均对数预测密度能综合概率预测质量，却不能替代临床净获益，也可能掩盖少数关键亚组中的恶化。</p>
+<h3>3.7 医学论文写法</h3>
+<p><strong>方法段示例</strong></p>
+<blockquote>
+<p>候选模型以逐患者（或逐中心）对数预测密度评价。为减少训练集重用造成的乐观偏倚，我们采用留一法交叉验证，并使用WAIC作为计算性补充。数据切分以医院为单位，以对应模型部署到新医院的目标。模型差异报告期望对数预测密度差及其标准误，同时检查逐观测贡献和高影响观测；模型选择不依据单一信息准则阈值，并结合校准、临床净获益、模型复杂度和后验预测检查综合判断。</p>
+</blockquote>
+<p><strong>结果段示例（八校原书数据）</strong></p>
+<blockquote>
+<p>完全汇总模型在该样本中的预测评价略优于层次模型：WAIC分别为61.2和61.8，LOO deviance分别为60.8和62.8。差异较小，且数据仅包含8所学校，不能据此断言中心间真实异质性为零。考虑到中心效应在科学上不太可能完全相同，最终保留层次模型，并建议通过异质性先验敏感性分析评估结论稳健性。</p>
+</blockquote>
+<hr>
+<h2>4. 原书总体结论与实践清单</h2>
+<h3>4.1 原书的核心立场</h3>
+<ul>
+<li>先做能针对具体缺陷的后验预测检查，再用预测评价理解候选模型；两者互补。</li>
+<li>预测准确性不是唯一目标；模型还需可解释、符合领域知识并能回答研究问题。</li>
+<li>AIC在强先验下会失败；DIC在后验均值不能代表分布时可能给出荒谬结果；WAIC依赖合理的逐点划分；交叉验证在相关数据中不总是定义清楚且可能昂贵。</li>
+<li>原书当时偏好交叉验证，WAIC作为快速、方便且全贝叶斯的替代。</li>
+<li>交叉验证/信息准则校正的是评估固定模型时的数据重用；若先比较大量模型再挑最佳，仍会产生“模型选择诱导偏倚”，必要时需要嵌套验证。</li>
+<li>预测比较更适合作为理解模型的工具，而非自动化“冠军模型”选择器。</li>
+</ul>
+<h3>4.2 医学报告最低要求</h3>
+<ol>
+<li>预先写清预测对象：新患者、新时间点、新医院还是新研究。</li>
+<li>写清复制数据/验证切分保持了哪些层次和相关结构。</li>
+<li>后验预测检查报告检验量、方向、图形及临床合理范围；不要只报一个p值。</li>
+<li>模型比较报告指标标度及方向（如ELPD越高越好、deviance/WAIC越低越好）。</li>
+<li>报告模型间差值及不确定性，不只给排名。</li>
+<li>同时报告校准、判别和临床效用；平均预测分数不能替代患者获益。</li>
+<li>检查敏感性：先验、异常值、缺失机制、似然分布、验证单位。</li>
+<li>区分预测与因果：模型预测更准不证明某变量是病因，也不证明干预该变量会改善结局。</li>
+</ol>
+<h3>4.3 常见误读速查</h3>
+<table>
+<thead>
+<tr>
+<th>误读</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>后验预测p=0.54，所以模型有54%概率正确</td>
+<td>它是当前模型下复制检验量超过观测检验量的后验比例</td>
+</tr>
+<tr>
+<td>p&gt;0.05，模型已被证明正确</td>
+<td>只能说预设检查未发现明显冲突</td>
+</tr>
+<tr>
+<td>拟合很好，所以推断必然可靠</td>
+<td>未检查的结构、先验敏感性和不可识别性仍可影响推断</td>
+</tr>
+<tr>
+<td>WAIC最低，因此该模型是真模型</td>
+<td>只表示在既定数据划分与预测目标下估计预测表现较好</td>
+</tr>
+<tr>
+<td>两个模型WAIC相差0.6，因此必然有临床差异</td>
+<td>小差异可能小于估计误差，且预测分数没有直接临床单位</td>
+</tr>
+<tr>
+<td>交叉验证自动等于外部验证</td>
+<td>切分若不模拟目标人群、时间和中心，仍可能严重乐观</td>
+</tr>
+<tr>
+<td>预测变量改善预测，因此它有因果作用</td>
+<td>预测关联不等于因果效应</td>
+</tr>
+</tbody></table>
+<hr>
+<h2>5. 来源核对说明</h2>
+<ul>
+<li>八校原始汇总数据：表5.2（书页120，PDF页135）；后验摘要：表5.3（书页123，PDF页138）。</li>
+<li>八校检查假设、复制方法和结论：书页159–161（PDF页174–176）；四个p值直接从图6.12核读。</li>
+<li>疼痛分箱残差：书页157–158（PDF页172–173），图6.11。原书该处未给患者级数据与完整拟合结果；正文和图注的评分上限存在4与5的不一致。</li>
+<li>预测评价公式及选举案例：书页165–177（PDF页180–192）。</li>
+<li>八校AIC/DIC/WAIC/LOO比较：表7.1及说明，书页178–181（PDF页193–196）。</li>
+<li>模型选择偏倚及方法局限：书页181–182（PDF页196–197）。</li>
+</ul>
+<p>本文中的原书数值与结论均以本地英文版PDF为准；通用Stan/R代码属于教学性现代实现。凡缺少原始个体数据或原书随机种子的部分，均未声称数值级复现。</p>
+<p class="back"><a href="#top">返回目录 ↑</a></p></section>
+<section class="batch" id="batch-5"><div class="batch-label">第 5 批</div><h1>第5批：决策分析与临床决策</h1>
+<blockquote>
+<p>对应《Bayesian Data Analysis》第3版第9章（书页237–258；PDF页252–273）。本章的重点不是再发明一种“贝叶斯检验”，而是把后验预测接到真实行动上：<strong>有哪些行动、行动后可能发生什么、每种结果有多大价值或损失、哪项行动的期望效用最高。</strong></p>
+</blockquote>
+<h2>1. 医学小白先掌握的六个概念</h2>
+<h3>1.1 后验概率</h3>
+<p>后验概率是“综合既往信息与当前数据以后，对未知状态或未来结果的概率描述”。例如，检查阳性后患癌概率为99.7%。它本身不是治疗建议，因为治疗还取决于疗效、伤害、生活质量、成本和患者偏好。</p>
+<h3>1.2 效用与损失</h3>
+<ul>
+<li><strong>效用</strong> (U(x))：结果 (x) 对决策者有多好，越大越好。</li>
+<li><strong>损失</strong> (L(x))：结果有多坏，越小越好。可以令 (L=-U)，两套写法等价。</li>
+<li>医学结果可能同时包含生存、生活质量、不良反应和费用，必须先说明如何折算。QALY（质量调整生命年）只是常用工具，不是天然正确的价值尺度。</li>
+</ul>
+<h3>1.3 期望效用</h3>
+<p>对行动 (d)，将各种可能结果的效用按其条件概率加权：</p>
+<p><div class="math-display">\[
+EU(d)=E\{U(x)\mid d\}=\sum_x U(x)p(x\mid d).
+\]</div></p>
+<p>选择 (EU(d)) 最大的行动；若用损失，则选择 (EL(d)) 最小者。这里行动 (d) 是可控制选项，不需要给它设置概率。</p>
+<h3>1.4 信息价值</h3>
+<p>检查或追加数据的价值不等于“检查准确度高”，而是信息是否可能改变后续行动并改善结局。</p>
+<p><div class="math-display">\[
+EVSI=E_{z}\left[\max_d E\{U\mid d,z\}\right]-\max_dE\{U\mid d\},
+\]</div></p>
+<p>其中 (z) 是将观察到的新信息。净信息价值为 (EVSI-C_{info})，还应包含检查风险、等待造成的健康损失和实施成本。</p>
+<h3>1.5 决策阈值</h3>
+<p>阈值不是“统计显著性界值”。它是让两个行动期望效用相等的参数值。例如，当治疗获益超过治疗伤害时开始治疗；阈值随患者偏好、基线风险、费用和资源变化。</p>
+<h3>1.6 最优停止</h3>
+<p>继续收集数据的原则是：仅当追加信息的期望净价值为正时继续。</p>
+<p><div class="math-display">\[
+\text{继续收集} \iff EVSI > C_{sample}+C_{delay}+C_{risk}.
+\]</div></p>
+<p>第9章解释了价值信息与多阶段决策，习题还建议把生物测定或β受体阻滞剂Meta分析改写成“追加实验/研究是否值得”的问题；<strong>本章没有给出一个临床试验序贯停止的完整数值案例</strong>。下文的停止框架是由本章原则作出的医学迁移，不冒充书中实算结果。</p>
+<hr>
+<h2>2. 原书统一决策框架</h2>
+<p>原书给出四步：</p>
+<ol>
+<li>列出全部决策 (d) 与相关结果 (x)；</li>
+<li>对每项行动确定条件分布 (p(x\mid d))；</li>
+<li>定义把多维结果映射为实数的效用函数 (U(x))；</li>
+<li>计算 (E{U(x)\mid d})，选择期望效用最大的行动。多阶段决策应从决策树末端向前倒推。</li>
+</ol>
+<p>文字版决策树的符号设计：</p>
+<ul>
+<li><code>[D]</code>：决策节点，研究者或患者选择；</li>
+<li><code>[C]</code>：机会节点，结果由概率决定；</li>
+<li><code>[T]</code>：终末节点，记录生存、生活质量、不良反应与成本；</li>
+<li>每个 <code>[C]</code> 分支标概率，每个 <code>[T]</code> 标效用/损失；从右向左计算。</li>
+</ul>
+<p>一个医学决策不应写成“(P(治疗有效)&gt;0.95)，所以治疗”，而应写成：</p>
+<pre><code class="language-text">[D] 治疗？
+ ├─ 治疗 → [C] 获益/无获益/严重伤害 → [T] 各结果效用
+ └─ 不治疗 → [C] 自然病程各结果       → [T] 各结果效用
+</code></pre>
+<hr>
+<h2>3. 案例一：单一决策点——95岁肺部肿瘤患者</h2>
+<h3>3.1 案例背景与问题</h3>
+<p>一位95岁男性有外观恶性的肺部肿瘤，需要在放疗、手术和不治疗中选择。书中说明这些概率和寿命在实际应用中来自医学文献外推；这是教学用简化案例，不应直接用于现代患者。</p>
+<p>假设：</p>
+<ul>
+<li>肿瘤恶性的概率为90%；</li>
+<li>若无肺癌，预期寿命34.8个月；</li>
+<li>若有肺癌：放疗后16.7个月；手术有35%即刻死亡风险，存活者20.3个月；不治疗5.6个月；</li>
+<li>放疗或手术带来略多于1个月的不适，简化为从预期寿命中减去1个月。</li>
+</ul>
+<h3>3.2 实现方法</h3>
+<p>以“质量调整预期生存月数”为效用。注意这是书中的简化扣分，不是标准QALY测量。</p>
+<table>
+<thead>
+<tr>
+<th>行动</th>
+<th>书中计算</th>
+<th align="right">期望效用（月）</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>放疗</td>
+<td>(0.9\times16.7+0.1\times34.8-1)</td>
+<td align="right">17.5</td>
+</tr>
+<tr>
+<td>手术</td>
+<td>(0.35\times0+0.65\times(0.9\times20.3+0.1\times34.8-1))</td>
+<td align="right">13.5</td>
+</tr>
+<tr>
+<td>不治疗</td>
+<td>(0.9\times5.6+0.1\times34.8)</td>
+<td align="right">8.5</td>
+</tr>
+</tbody></table>
+<pre><code class="language-r">p_ca &lt;- 0.90
+u &lt;- c(
+  radiotherapy = p_ca*16.7 + (1-p_ca)*34.8 - 1,
+  surgery = 0.35*0 + 0.65*(p_ca*20.3 + (1-p_ca)*34.8 - 1),
+  no_treatment = p_ca*5.6 + (1-p_ca)*34.8
+)
+round(u, 1)
+u[which.max(u)]
+</code></pre>
+<h3>3.3 结果解读</h3>
+<p>在这些假设下，放疗的期望质量调整生存为17.5个月，高于手术13.5个月和不治疗8.5个月，因此放疗是期望效用最大的选项。</p>
+<p>这不表示：</p>
+<ul>
+<li>患者接受放疗后一定生存17.5个月；</li>
+<li>放疗有90%的概率有效；</li>
+<li>放疗在所有95岁患者中最好；</li>
+<li>17.5与13.5的差异经过了统计显著性检验。</li>
+</ul>
+<p>它只表示：<strong>在给定概率、寿命和1个月生活质量损失的简化设定中，放疗的概率加权平均价值最高。</strong></p>
+<h3>3.4 论文式写法</h3>
+<p><strong>方法段示例：</strong>“采用贝叶斯决策分析比较放疗、手术及不治疗。肿瘤恶性概率设为0.90；不同疾病状态和治疗下的预期生存取自预设证据输入。放疗或手术造成的短期生活质量损失折算为1个月生存效用。对各策略计算期望质量调整生存月数，并选择期望效用最大者。”</p>
+<p><strong>结果段示例：</strong>“在基础情景下，放疗、手术和不治疗的期望质量调整生存分别为17.5、13.5和8.5个月。放疗的期望效用最高，较手术和不治疗分别增加4.0和9.0个月。该结论依赖于恶性概率、围手术期死亡风险及生活质量折算假设。”</p>
+<hr>
+<h2>4. 案例二：多阶段检查——支气管镜是否有信息价值</h2>
+<h3>4.1 检查特征</h3>
+<p>在前一病例增加支气管镜：</p>
+<ul>
+<li>有癌时阳性概率70%（敏感度0.70）；</li>
+<li>无癌时阳性概率2%（假阳性率0.02，特异度0.98）；</li>
+<li>检查并发症致死概率5%。</li>
+</ul>
+<p>检查不是终点。正确顺序是：先想清楚“阳性后做什么、阴性后做什么”，再评价要不要检查。</p>
+<h3>4.2 贝叶斯更新与后续行动</h3>
+<p>阳性概率：</p>
+<p><div class="math-display">\[
+P(T+)=0.9(0.7)+0.1(0.02)=0.632.
+\]</div></p>
+<p><div class="math-display">\[
+P(Ca\mid T+)=\frac{0.9(0.7)}{0.632}=0.997.
+\]</div></p>
+<p>阴性概率为0.368，且</p>
+<p><div class="math-display">\[
+P(Ca\mid T-)=\frac{0.9(0.3)}{0.9(0.3)+0.1(0.98)}=0.734.
+\]</div></p>
+<table>
+<thead>
+<tr>
+<th>检查结果</th>
+<th align="right">后验患癌概率</th>
+<th align="right">放疗</th>
+<th align="right">手术</th>
+<th align="right">不治疗</th>
+<th>最优后续行动</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>阳性</td>
+<td align="right">0.997</td>
+<td align="right">15.8</td>
+<td align="right">12.6</td>
+<td align="right">5.7</td>
+<td>放疗</td>
+</tr>
+<tr>
+<td>阴性</td>
+<td align="right">0.734</td>
+<td align="right">20.5</td>
+<td align="right">15.1</td>
+<td align="right">13.4</td>
+<td>放疗</td>
+</tr>
+</tbody></table>
+<p>无论阳性还是阴性，最优后续行动都仍是放疗。因此信息没有改变行动，却增加5%检查死亡风险。</p>
+<p>考虑检查死亡后：</p>
+<ul>
+<li>阳性分支效用 (0.95\times15.8=15.0) 月；</li>
+<li>阴性分支效用 (0.95\times20.5=19.5) 月；</li>
+<li>检查策略总效用 (0.632\times15.0+0.368\times19.5=16.6) 月。</li>
+</ul>
+<p>不检查直接放疗为17.5个月，故不做支气管镜。</p>
+<pre><code class="language-r">p &lt;- .9; sens &lt;- .7; fpr &lt;- .02; test_survival &lt;- .95
+p_pos &lt;- p*sens + (1-p)*fpr
+p_ca_pos &lt;- p*sens/p_pos
+p_ca_neg &lt;- p*(1-sens)/(p*(1-sens)+(1-p)*(1-fpr))
+
+utility &lt;- function(pc) c(
+  radiotherapy = pc*16.7 + (1-pc)*34.8 - 1,
+  surgery = .65*(pc*20.3 + (1-pc)*34.8 - 1),
+  no_treatment = pc*5.6 + (1-pc)*34.8
+)
+u_pos &lt;- utility(p_ca_pos); u_neg &lt;- utility(p_ca_neg)
+u_test &lt;- p_pos*test_survival*max(u_pos) +
+  (1-p_pos)*test_survival*max(u_neg)
+c(p_pos=p_pos, p_ca_pos=p_ca_pos, p_ca_neg=p_ca_neg,
+  test=u_test, no_test=max(utility(p)))
+</code></pre>
+<h3>4.3 信息价值的精确解读</h3>
+<p>若暂时忽略检查风险，检查后的最优效用为</p>
+<p><div class="math-display">\[
+0.632(15.8)+0.368(20.5)\approx17.53\text{月},
+\]</div></p>
+<p>与直接放疗约17.51个月几乎相同；随后5%的致死风险将净效用降至约16.6个月。因此该案例最重要的临床原则是：</p>
+<blockquote>
+<p>检查只有在结果可能改变管理，而且改变管理带来的预期获益超过检查伤害、费用和延误时，才有净价值。</p>
+</blockquote>
+<h3>4.4 敏感性分析应怎么做</h3>
+<p>至少改变：先验患癌概率、敏感度/特异度、检查死亡或严重并发症率、各治疗的生存、治疗负担。输出可用阈值图：横轴为检查风险，纵轴为净信息价值；零线以上支持检查。</p>
+<pre><code class="language-r">risks &lt;- seq(0, .08, by=.001)
+eu_after_info &lt;- p_pos*max(u_pos) + (1-p_pos)*max(u_neg)
+net_gain &lt;- (1-risks)*eu_after_info - max(utility(p))
+plot(risks, net_gain, type=&quot;l&quot;, xlab=&quot;检查致死风险&quot;,
+     ylab=&quot;相对不检查的期望生存增益（月）&quot;)
+abline(h=0, lty=2)
+</code></pre>
+<hr>
+<h2>5. 案例三：氡测量与治理——完整层次决策分析</h2>
+<h3>5.1 背景与三个行动</h3>
+<p>住宅氡暴露增加肺癌风险。屋主可：</p>
+<ol>
+<li>不测量，立即治理（约2000美元，假定将氡降至2 pCi/L）；</li>
+<li>不测量也不治理；</li>
+<li>花50美元做12个月长期测量，一年后根据结果决定治理与否。</li>
+</ol>
+<p>短期测量约15–20美元但有位置/季节偏倚，校正后几何标准差约1.8；长期测量几何标准差约1.2。书中成本效益分析认为长期测量优于短期测量。</p>
+<h3>5.2 数据与层次模型</h3>
+<p>书中结合约5000所住宅、125个随机县的长期测量，以及覆盖全美各县约80,000所住宅的短期测量。简化结构为：</p>
+<p><div class="math-display">\[
+y_i\sim N(X_i\beta+\alpha_{j(i)},\sigma_i^2),
+\]</div></p>
+<p><div class="math-display">\[
+\alpha_j\sim N(W_j\gamma+\delta_{k(j)},\tau^2),\qquad
+\delta_k\sim N(0,\kappa^2),
+\]</div></p>
+<p>并分10个地区拟合。住宅层预测包含地下室及是否作为生活区；县层包含气候与土壤铀；测量类型指示变量校正短期测量偏倚。</p>
+<p>未测住宅真实对数氡浓度的预测分布为</p>
+<p><div class="math-display">\[
+\theta=\log R\sim N(M,S^2).
+\]</div></p>
+<p>测量 (y\sim N(\theta,\sigma^2)) 后，</p>
+<p><div class="math-display">\[
+\theta\mid y\sim N(\Lambda,V),\quad
+V=(S^{-2}+\sigma^{-2})^{-1},\quad
+\Lambda=V(M/S^2+y/\sigma^2).
+\]</div></p>
+<p>这说明测量值和地区/房型预测按精度加权，而不是把一次测量当真值。</p>
+<h3>5.3 把生命风险折算成决策阈值</h3>
+<p>令 (D_r) 为30年内每降低1 pCi/L氡浓度的货币价值，(R_{remed}=2)，则在氡水平确定时：</p>
+<p><div class="math-display">\[
+R_{action}=2000/D_r+R_{remed}.
+\]</div></p>
+<p>书中以 (R_{action}=4) pCi/L作为示范，不宣称这是所有家庭的唯一正确阈值。对平均美国家庭，这相当于 (D_r=1000) 美元/pCi/L；家庭成员吸烟状况会显著改变合理阈值：一男一女均不吸烟时书中示例为7.4 pCi/L，二人均吸烟时为3.1 pCi/L。</p>
+<h3>5.4 三条分支的计算思想</h3>
+<ul>
+<li>立即治理：治理成本 + 治理后残余暴露损失；</li>
+<li>不行动：当前氡暴露的期望损失；</li>
+<li>先测量：50美元 + 等待一年暴露损失 + 测量后两种行动中较小的损失。</li>
+</ul>
+<p>书中对“先测量”模拟5000个未来测量 (y\sim N(M,S^2+\sigma^2))，每次更新后验并选择治理/不治理中损失较小者，最后取平均：</p>
+<p><div class="math-display">\[
+L_3=E_y\{\min(L_{3a},L_{3b})\}.
+\]</div></p>
+<p>这就是EVSI计算的蒙特卡洛版本。它隐含一个重要前提：测量后会按照预先规定的最优规则行动。</p>
+<h3>5.5 原书结果</h3>
+<p>在 (R_{action}=4)、预测几何标准差简化为2.3、长期测量几何标准差1.2时，根据住宅先验几何均值 (e^M)：</p>
+<table>
+<thead>
+<tr>
+<th>(e^M)</th>
+<th>推荐行动</th>
+<th align="right">美国住宅占比（书中）</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>&lt;1.0 pCi/L</td>
+<td>不行动</td>
+<td align="right">68%</td>
+</tr>
+<tr>
+<td>1.0–3.5 pCi/L</td>
+<td>长期测量后再决定</td>
+<td align="right">27%</td>
+</tr>
+<tr>
+<td>&gt;3.5 pCi/L</td>
+<td>不测量直接治理</td>
+<td align="right">5%</td>
+</tr>
+</tbody></table>
+<p>全国策略估算（30年）：约7000万所接触地面的住宅中，26%测量、4.5%治理；治理包含氡浓度&gt;4 pCi/L住宅中的280万所（74%）及&gt;8 pCi/L住宅中的84万所（91%）。总成本73亿美元（测量10亿、治理63亿），预计挽救49,000名吸烟者和35,000名非吸烟者，共约84,000人。书中文字随后以图形精度概括为83,000人。相同73亿美元下，未校正短期测量策略约挽救64,000人；要达到83,000人的预期挽救人数，约需120亿美元。</p>
+<p>数字差1,000来自原书同页不同粒度的表述（49,000+35,000=84,000，而图形比较写83,000），报告时应保留这种舍入说明。</p>
+<h3>5.6 可复算的后验更新与Monte Carlo骨架</h3>
+<p>以下代码复算正态更新，并展示书中5000次模拟的结构；完整损失函数需按原书式(9.8)–(9.11)实现。</p>
+<pre><code class="language-r">update_logradon &lt;- function(M, S, y, sigma) {
+  V &lt;- 1/(1/S^2 + 1/sigma^2)
+  Lambda &lt;- V*(M/S^2 + y/sigma^2)
+  c(mean=Lambda, sd=sqrt(V))
+}
+
+set.seed(20260828)
+M &lt;- log(2); S &lt;- log(2.3); sigma &lt;- log(1.2)
+y_future &lt;- rnorm(5000, M, sqrt(S^2 + sigma^2))
+post &lt;- t(vapply(y_future, function(y) update_logradon(M,S,y,sigma),
+                 numeric(2)))
+summary(exp(post[,&quot;mean&quot;]))
+
+# 一般的EVSI蒙特卡洛形式：
+# loss_after_y &lt;- pmin(loss_remediate(post), loss_no_action(post))
+# L_measure &lt;- mean(50 + delay_loss + loss_after_y)
+# choose &lt;- which.min(c(immediate=L1, no_action=L2, measure=L_measure))
+</code></pre>
+<hr>
+<h2>6. 辅助案例：调查激励说明“预测相关 ≠ 显著才相关”</h2>
+<p>第9.2节用39项调查、101个实验条件（转换后也展示62个差值）拟合层次回归，再把响应率预测换算成成本。主要原书结果：使用激励平均增加约3个百分点；每增加10美元激励预计增加3–4个百分点；现金较同值礼品约高1个百分点；预付较后付约高1–2个百分点；高负担调查的激励作用约多5个百分点。研究内标准差约3–4个百分点，调查间约18个百分点。</p>
+<p>照护者调查中，5美元后付激励预计将响应率从38.9%提高到40.4%。1500名完成者的激励与处理成本为9375美元，少打3377次电话节省2634美元，净成本6741美元，即每名完成者4.49美元。书中建议两项调查统一使用后付形式，但把金额交给管理者决定，因为没有定义“美元与响应率”的统一效用函数。</p>
+<p>医学迁移：卫生系统即使不能精确证明短信提醒、随访补助或检测策略的某个交互系数“显著”，决策时仍不能把不确定效应粗暴设为零；应将完整后验不确定性传播到失访人数、病例发现数与成本。</p>
+<hr>
+<h2>7. 是否继续收集数据：从信息价值到最优停止</h2>
+<h3>7.1 三种信息价值</h3>
+<ul>
+<li><strong>EVPI</strong>：完全知道未知量时的期望收益上限；若EVPI很小，任何现实研究都不值得做。</li>
+<li><strong>EVSI</strong>：某个具体样本设计所带来的期望收益；必须对尚未观察的数据做后验预测平均。</li>
+<li><strong>ENBS</strong>（期望净收益）：(EVSI-)研究成本-(等待损失-)研究参与者风险。</li>
+</ul>
+<h3>7.2 临床研究的序贯规则</h3>
+<p>每次中期分析时：</p>
+<ol>
+<li>用当前数据得到后验；</li>
+<li>比较立即采用、放弃、继续试验的期望效用；</li>
+<li>对未来可能数据积分，得到继续试验的EVSI；</li>
+<li>若继续的净效用最高则继续，否则停止；</li>
+<li>把疗效、无效、危害、资源消耗和延迟获益分别纳入，而不是只设一个“后验概率&gt;0.95”规则。</li>
+</ol>
+<pre><code class="language-r"># 教学性两行动EVSI骨架；utility_now和utility_after必须由具体研究定义
+evsi_mc &lt;- function(current_draws, simulate_data, update_draws,
+                    utility_after, utility_now, B=5000) {
+  future_best &lt;- numeric(B)
+  for (b in seq_len(B)) {
+    theta &lt;- sample(current_draws, 1)
+    z &lt;- simulate_data(theta)
+    post_b &lt;- update_draws(z)
+    future_best[b] &lt;- max(utility_after(post_b))
+  }
+  mean(future_best) - max(utility_now(current_draws))
+}
+# 继续条件：EVSI &gt; 招募成本 + 随访成本 + 等待损失 + 受试者风险
+</code></pre>
+<h3>7.3 不能遗漏的伦理约束</h3>
+<ul>
+<li>不可仅以社会总效用牺牲研究参与者；需独立安全边界与数据监查；</li>
+<li>停止获益应考虑早停导致效应高估；</li>
+<li>停止无效应考虑临床重要差异，而非“尚未显著”；</li>
+<li>价值函数应由患者/公众参与确定，不能只由分析者私自定价；</li>
+<li>公平性可作为约束或效用组成，避免总QALY最大化掩盖弱势群体损失；</li>
+<li>阈值、先验、成本、检查性能与实施依从性均应做敏感性分析。</li>
+</ul>
+<hr>
+<h2>8. 获益—风险决策报告模板</h2>
+<h3>8.1 方法</h3>
+<blockquote>
+<p>我们采用贝叶斯决策分析比较【策略A/B/C】。对【疾病状态、治疗反应、不良事件、成本】建立联合后验预测分布。主要效用定义为【QALY/净货币获益/质量调整生存】，并按【来源】设定结局权重；决策阈值为【临床阈值及依据】。对每项策略计算后验期望效用，并以期望效用最大者为基础情景推荐。对【先验、疗效、严重伤害率、成本、患者偏好、依从性】进行情景与概率敏感性分析。若评价追加检查/研究，则计算EVSI和扣除信息成本、等待损失后的期望净收益。</p>
+</blockquote>
+<h3>8.2 结果主表</h3>
+<table>
+<thead>
+<tr>
+<th>策略</th>
+<th align="right">预期获益</th>
+<th align="right">严重伤害</th>
+<th align="right">费用</th>
+<th align="right">期望效用/净获益</th>
+<th align="right">成为最优策略的后验概率</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A</td>
+<td align="right"></td>
+<td align="right"></td>
+<td align="right"></td>
+<td align="right"></td>
+<td align="right"></td>
+</tr>
+<tr>
+<td>B</td>
+<td align="right"></td>
+<td align="right"></td>
+<td align="right"></td>
+<td align="right"></td>
+<td align="right"></td>
+</tr>
+<tr>
+<td>先检查后决策</td>
+<td align="right"></td>
+<td align="right"></td>
+<td align="right"></td>
+<td align="right"></td>
+<td align="right"></td>
+</tr>
+</tbody></table>
+<p>必须同时报告绝对量纲，例如“每1000人少12例死亡、多4例严重出血”，不能只给“最优概率”。</p>
+<h3>8.3 结果段</h3>
+<blockquote>
+<p>基础情景下，【策略A】的期望【效用】为【数值】，较【策略B】增加【差值】；其成为最优策略的后验概率为【数值】。追加【检查/样本】的EVSI为【数值】，扣除【成本、风险和等待损失】后期望净收益为【数值】，因此【推荐/不推荐】收集额外信息。结论在【哪些范围】内稳定；当【关键参数】超过【阈值】时，最优策略转为【策略】。</p>
+</blockquote>
+<h3>8.4 讨论与限制</h3>
+<p>必须说明：结论针对谁、时间范围、效用由谁定义、输入证据质量、结构性假设、患者异质性、可实施性、公平性及哪些关键参数会反转结论。</p>
+<hr>
+<h2>9. 常见误读清单</h2>
+<ol>
+<li><strong>“治疗有效概率高，所以必须治疗。”</strong> 错；还需比较伤害与患者价值。</li>
+<li><strong>“检查敏感度高，所以值得做。”</strong> 错；若结果不改变行动，信息价值可能接近零。</li>
+<li><strong>“后验患癌概率99.7%表示检查准确率99.7%。”</strong> 错；它还取决于检查前患病概率。</li>
+<li><strong>“期望值就是患者会得到的结果。”</strong> 错；期望值是重复不确定情景下的概率加权平均。</li>
+<li><strong>“最优策略确定无疑。”</strong> 错；最优性依赖模型、效用与输入，需报告敏感性和决策不确定性。</li>
+<li><strong>“QALY是客观事实。”</strong> 错；权重包含价值判断，个体偏好可能不同。</li>
+<li><strong>“EVSI为正就继续研究。”</strong> 错；要扣除研究成本、延迟损失和参与者风险。</li>
+<li><strong>“不显著的预测因子可以设为零。”</strong> 错；决策应传播完整后验不确定性。</li>
+<li><strong>“个人决策等同政策决策。”</strong> 错；政策还涉及预算影响、公平和透明问责。</li>
+<li><strong>“书中氡阈值4 pCi/L适用于所有家庭。”</strong> 错；它是示范阈值，家庭构成、吸烟和风险偏好会改变阈值。</li>
+</ol>
+<hr>
+<h2>10. 本批核心结论</h2>
+<p>医学中的贝叶斯决策分析可以压缩为一句话：</p>
+<blockquote>
+<p>用后验预测描述“每项行动之后会发生什么”，用效用或损失表达“这些结果对患者和社会意味着什么”，再选择期望净获益最高的行动。</p>
+</blockquote>
+<p>本章三个层次依次是：单一治疗选择；检查—更新—再治疗的多阶段决策；层次预测—测量误差—治理—全国政策的完整分析。最关键的学习成果不是会算一个后验概率，而是能判断：<strong>信息会不会改变行动，改变行动是否值得，为这个判断付出的成本与风险是否合理。</strong></p>
+<h2>原书定位与数值核对说明</h2>
+<ul>
+<li>第9.1节：贝叶斯决策四步、期望效用与制度性决策；</li>
+<li>第9.2节：39项调查的层次Meta回归与激励成本；</li>
+<li>第9.3节：95岁肺部肿瘤患者的单点治疗决策和支气管镜价值信息；</li>
+<li>第9.4节：约5000个长期测量、约80,000个短期测量、3078县的氡层次决策；</li>
+<li>第9.5节：个人与机构决策的区别；</li>
+<li>第9.7节习题：基础库存决策、搜寻与完全信息价值、将生物测定/Meta分析改造成追加研究决策。</li>
+</ul>
+<p>本文件中的案例输入和原书数值均依照上述完整相关页面核对；“临床试验最优停止”部分是对原书决策原则的医学研究迁移，已与原书实算案例明确区分。</p>
+<p class="back"><a href="#top">返回目录 ↑</a></p></section>
+<section class="batch" id="batch-6"><div class="batch-label">第 6 批</div><h1>第6批：MCMC 与计算诊断——怎样确认贝叶斯结果可信</h1>
+<blockquote>
+<p>对象：医学初学者。对应《Bayesian Data Analysis》第3版（BDA3）第10–13章，重点结合第5章八所学校层次正态模型及附录C。本文关注“计算是否可靠”，不展开算法证明。</p>
+</blockquote>
+<h2>1. 先记住一件事：模型结果和计算结果不是一回事</h2>
+<p>贝叶斯分析想得到后验分布：</p>
+<p><div class="math-display">\[
+p(\theta\mid y)\propto p(y\mid\theta)p(\theta).
+\]</div></p>
+<p>复杂模型通常不能直接写出这个分布的全部数值，只能用抽样值近似。于是可信结论需要同时通过两关：</p>
+<ol>
+<li><strong>统计模型关</strong>：数据模型、先验、层次结构和研究问题是否合理；</li>
+<li><strong>计算关</strong>：抽样是否真正探索了目标后验，且抽样量是否足以支持所报告的小数位和尾部概率。</li>
+</ol>
+<p>MCMC 诊断只能回答第二关。即使所有诊断都漂亮，一个不合理的模型仍可能得到错误的医学结论；反过来，即使模型合理，未收敛的计算也不能用于报告。</p>
+<h3>两种“不确定性”必须分开</h3>
+<ul>
+<li><strong>后验不确定性</strong>：研究数据有限，所以治疗效应本身仍不确定；通常由后验标准差和95%可信区间表达。增加 MCMC 迭代不会消除它。</li>
+<li><strong>蒙特卡洛误差（采样误差）</strong>：只抽取有限且相关的模拟值造成的数值误差；用 MCSE 衡量。增加有效抽样量可减小它。</li>
+</ul>
+<p>例如治疗效应后验均值为 2.0，后验标准差为 1.5，而均值的 MCSE 为 0.02。这里 1.5 是对治疗效应的真实知识不确定性，0.02 只是电脑近似后验均值时的误差，绝不能把两者相加，也不能把 MCSE 当作临床可信区间。</p>
+<hr>
+<h2>2. 第10–13章的计算地图</h2>
+<table>
+<thead>
+<tr>
+<th>方法</th>
+<th>白话解释</th>
+<th>适用情形</th>
+<th>主要风险</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>直接抽样/网格抽样</td>
+<td>直接从后验或离散网格取样</td>
+<td>参数少、共轭或后验可直接计算</td>
+<td>维数增加后迅速失效</td>
+</tr>
+<tr>
+<td>拒绝抽样</td>
+<td>从容易抽的分布提候选，不合适就丢弃</td>
+<td>低维且有良好包络分布</td>
+<td>接受率可能极低</td>
+</tr>
+<tr>
+<td>重要性抽样</td>
+<td>从近似分布抽样，再给每个样本加权纠偏</td>
+<td>低至中维、近似分布覆盖后验尾部</td>
+<td>少数巨大权重支配结果</td>
+</tr>
+<tr>
+<td>重要性重采样</td>
+<td>按重要性权重重新抽取近似后验样本</td>
+<td>同上，且希望得到近似等权样本</td>
+<td>不会修复糟糕的提议分布</td>
+</tr>
+<tr>
+<td>Gibbs</td>
+<td>轮流从每个参数的条件后验抽样</td>
+<td>条件分布易抽，常见于共轭层次模型</td>
+<td>参数高度相关时移动很慢</td>
+</tr>
+<tr>
+<td>Metropolis–Hastings</td>
+<td>提议一个新位置，再按密度比接受或拒绝</td>
+<td>条件后验不能直接抽样的通用情形</td>
+<td>步子太小则慢，太大则常被拒绝</td>
+</tr>
+<tr>
+<td>HMC</td>
+<td>利用后验梯度和“动量”沿高概率区域远距离移动</td>
+<td>连续、高维、相关参数模型</td>
+<td>几何困难可引起发散</td>
+</tr>
+<tr>
+<td>NUTS</td>
+<td>自动决定 HMC 轨迹长度，避免走太短或折返</td>
+<td>现代 Stan 默认的连续参数算法</td>
+<td>自动化不等于无需诊断</td>
+</tr>
+<tr>
+<td>模态/正态近似</td>
+<td>在后验峰值附近用正态曲面近似</td>
+<td>单峰、近似对称、大样本</td>
+<td>偏态、多峰、边界附近可能失真</td>
+</tr>
+</tbody></table>
+<p>原书第10章介绍直接模拟、拒绝抽样、重要性抽样及重采样；第11章介绍 Gibbs、Metropolis–Hastings、多链收敛监测和有效抽样量；第12章讨论重参数化和高效 MCMC，并介绍 HMC、NUTS、Stan 及八校 HMC；第13章讨论优化、后验模态、正态/混合近似、EM、变分方法等。原书把这些方法视为“逐步改善近似”的计算工具箱，而不是相互竞争的医学检验。</p>
+<h3>重要性抽样的可信度检查</h3>
+<p>设从提议分布 <span class="math-inline">\(g(\theta)\)</span> 抽到 <span class="math-inline">\(\theta_s\)</span>，权重为</p>
+<p><div class="math-display">\[
+w_s\propto\frac{p(\theta_s\mid y)}{g(\theta_s)}.
+\]</div></p>
+<p>医学小白可把它理解为：容易抽到但在真实后验中少见的样本降权，难抽到但真实后验重视的样本升权。必须检查权重分布：若估计几乎由一两个巨大权重决定，结论不稳定。修复方法是改善提议分布，使其覆盖后验全部重要区域且尾部不能过窄；不是盲目增加同一种糟糕抽样。</p>
+<p><strong>现代补充（非BDA3原书指标）</strong>：PSIS 的 Pareto <span class="math-inline">\(\hat k\)</span> 可诊断重要性权重尾部；可通过 <code>loo</code> 包获得。它常用于 LOO，也可帮助理解“权重是否被极少样本支配”。</p>
+<hr>
+<h2>3. 八所学校：为什么层次模型会出现计算困难</h2>
+<p>八所学校分别给出辅导项目效果估计 <span class="math-inline">\(y_j\)</span> 和已知标准误 <span class="math-inline">\(\sigma_j\)</span>：</p>
+<p><div class="math-display">\[
+y_j\sim N(\theta_j,\sigma_j^2),\qquad
+\theta_j\sim N(\mu,\tau^2),\quad j=1,\ldots,8.
+\]</div></p>
+<ul>
+<li><span class="math-inline">\(\theta_j\)</span>：第 <span class="math-inline">\(j\)</span> 所学校真实效果；</li>
+<li><span class="math-inline">\(\mu\)</span>：学校总体平均效果；</li>
+<li><span class="math-inline">\(\tau\)</span>：学校间真实异质性。</li>
+</ul>
+<p>医学类比是多中心临床试验或小样本 Meta 分析：中心/研究各有估计值和标准误，层次模型在中心之间适度借用信息。</p>
+<h3>3.1 中心化参数化</h3>
+<pre><code class="language-stan">parameters {
+  real mu;
+  real&lt;lower=0&gt; tau;
+  vector[J] theta;
+}
+model {
+  mu ~ normal(0, 20);
+  tau ~ normal(0, 10);       // 因下界而成为半正态
+  theta ~ normal(mu, tau);
+  y ~ normal(theta, sigma);
+}
+</code></pre>
+<p>这里直接抽 <span class="math-inline">\(\theta_j\)</span>。当每组数据非常精确、能较好识别各 <span class="math-inline">\(\theta_j\)</span> 时，中心化往往有效。</p>
+<h3>3.2 非中心化参数化</h3>
+<p>令 <span class="math-inline">\(z_j\sim N(0,1)\)</span>，再定义</p>
+<p><div class="math-display">\[
+\theta_j=\mu+\tau z_j.
+\]</div></p>
+<pre><code class="language-stan">parameters {
+  real mu;
+  real&lt;lower=0&gt; tau;
+  vector[J] z;
+}
+transformed parameters {
+  vector[J] theta = mu + tau * z;
+}
+model {
+  mu ~ normal(0, 20);
+  tau ~ normal(0, 10);
+  z ~ std_normal();
+  y ~ normal(theta, sigma);
+}
+</code></pre>
+<p>当组数少、每组信息弱、<span class="math-inline">\(\tau\)</span> 可能接近0时，非中心化常更好。八校数据恰是弱信息层次模型的经典场景。</p>
+<h3>3.3 “漏斗”是什么</h3>
+<p>在中心化形式中，当 <span class="math-inline">\(\tau\)</span> 很小时，所有 <span class="math-inline">\(\theta_j\)</span> 必须紧贴 <span class="math-inline">\(\mu\)</span>；当 <span class="math-inline">\(\tau\)</span> 较大时，它们可以散开。联合后验因此像一个一端极窄、一端宽阔的漏斗。HMC 若用适合宽口的步长，进入窄口时可能产生较大数值误差和发散；若把步长调得极小，又会使整体采样很慢。</p>
+<p>非中心化把“相对位置”标准化为 <span class="math-inline">\(z_j\)</span>，经常能拉直这种几何。但不存在“非中心化永远最好”的规则：组内信息很强时，中心化可能更有效；中间情形可考虑部分非中心化，并通过诊断和效率比较选择。</p>
+<blockquote>
+<p><strong>出处边界</strong>：BDA3明确讨论八校模型的重参数化/参数扩展、HMC和受限参数变换；今天常用的“中心化—非中心化”“Neal漏斗—发散”诊断话语及下面的现代阈值，是Stan后续实践的系统化补充，不能冒充原书原句。</p>
+</blockquote>
+<hr>
+<h2>4. 现代 Stan 工作流：从运行到判定</h2>
+<h3>4.1 推荐起点，不是机械标准</h3>
+<ul>
+<li>4条独立链；</li>
+<li>每链2000次迭代，其中1000次预热、1000次保留；</li>
+<li>固定随机种子以便复现；</li>
+<li>预热期用于寻找高概率区，并适配步长和质量矩阵；预热样本不用于后验推断；</li>
+<li>不因自相关而常规 thinning。只有存储压力等特殊理由才稀疏保存；丢弃样本通常不增加已有计算的信息量。</li>
+</ul>
+<p>这些是安全的起始设置，不是“跑满2000次就自动可信”。复杂模型可能需要更长链或重参数化。</p>
+<h3>4.2 R + cmdstanr 完整模板</h3>
+<pre><code class="language-r">library(cmdstanr)
+library(posterior)
+library(bayesplot)
+
+y &lt;- c(28, 8, -3, 7, -1, 1, 18, 12)
+sigma &lt;- c(15, 10, 16, 11, 9, 11, 10, 18)
+stan_data &lt;- list(J = 8, y = y, sigma = sigma)
+
+mod &lt;- cmdstan_model(&quot;eight_schools_noncentered.stan&quot;)
+fit &lt;- mod$sample(
+  data = stan_data,
+  seed = 20260828,
+  chains = 4,
+  parallel_chains = 4,
+  iter_warmup = 1000,
+  iter_sampling = 1000,
+  adapt_delta = 0.90,
+  max_treedepth = 12,
+  refresh = 200
+)
+
+# 核心后验汇总及现代诊断
+fit$summary(c(&quot;mu&quot;, &quot;tau&quot;, &quot;theta&quot;))[, c(
+  &quot;variable&quot;, &quot;mean&quot;, &quot;median&quot;, &quot;sd&quot;, &quot;q5&quot;, &quot;q95&quot;,
+  &quot;rhat&quot;, &quot;ess_bulk&quot;, &quot;ess_tail&quot;
+)]
+
+# Stan诊断概览
+fit$diagnostic_summary()
+
+# 轨迹图与秩图
+draws &lt;- fit$draws(c(&quot;mu&quot;, &quot;tau&quot;))
+mcmc_trace(draws)
+mcmc_rank_overlay(draws)
+
+# MCSE，可同时查看均值和分位数的数值精度
+summarise_draws(
+  fit$draws(c(&quot;mu&quot;, &quot;tau&quot;, &quot;theta&quot;)),
+  mean, sd, quantile2, rhat, ess_bulk, ess_tail,
+  mcse_mean, mcse_quantile
+)
+</code></pre>
+<p>配套 Stan 数据块可放在上述非中心化模型前：</p>
+<pre><code class="language-stan">data {
+  int&lt;lower=1&gt; J;
+  vector[J] y;
+  vector&lt;lower=0&gt;[J] sigma;
+}
+</code></pre>
+<p>为了研究临床阈值，可在 <code>generated quantities</code> 中产生指示量或直接在 R 中计算，例如总体平均效应大于5分的概率：</p>
+<pre><code class="language-r">mu_draws &lt;- as_draws_df(fit$draws(&quot;mu&quot;))$mu
+mean(mu_draws &gt; 5)
+</code></pre>
+<p>该概率的数值精度仍依赖尾部/指示函数的有效抽样量，不能只看原始抽样总数。</p>
+<hr>
+<h2>5. 每项诊断到底说明什么</h2>
+<h3>5.1 多链与初始值</h3>
+<p>多链从不同初始位置出发。如果它们最后仍停留在不同区域，单条链“看起来平稳”也没有意义。BDA3至少要求两条过度分散起点的独立序列，并用链间与链内变化比较；现代实践通常使用4链。初始值不应故意落在参数非法区域，也不应只用完全相同的固定值来掩盖多模态。</p>
+<h3>5.2 <span class="math-inline">\(\hat R\)</span>：链是否混到一起</h3>
+<p>BDA3介绍对保存链再分半的 split-<span class="math-inline">\(\hat R\)</span>，理想值趋近1。现代 <code>posterior</code>/Stan 使用更稳健的 rank-normalized split-<span class="math-inline">\(\hat R\)</span>。实践上要求所有报告量 <span class="math-inline">\(\hat R<1.01\)</span>；超过阈值要调查，不能以“四舍五入等于1”搪塞。</p>
+<p><span class="math-inline">\(\hat R\)</span> 接近1是必要但不充分条件：短链、所有链一起卡在同一局部模态，或未监测关键派生量时仍可能漏诊。</p>
+<h3>5.3 ESS：一万次抽样不等于一万个独立信息</h3>
+<p>链内抽样相关，所以有效样本量（ESS）通常小于保留抽样总数。BDA3由自相关与链间信息估计有效抽样量。现代输出区分：</p>
+<ul>
+<li><code>ess_bulk</code>：后验主体位置（如均值、中位数）的效率；</li>
+<li><code>ess_tail</code>：尾部概率和可信区间端点的效率。</li>
+</ul>
+<p>不能只报一个通用阈值。最低筛查常以每条链约100个有效样本、即4链总 ESS 至少约400作为底线；精确报告罕见后验概率、2.5%分位数或多位小数时通常需要明显更多。应结合 MCSE 决定是否够用。</p>
+<h3>5.4 MCSE：电脑近似误差有多大</h3>
+<p>MCSE 应相对后验不确定性足够小。例如均值 MCSE 远小于后验 SD，可信区间端点的 MCSE 不会改变临床结论。若治疗获益概率为0.951，而其 MCSE 足以使它在预设0.95决策阈值两侧摆动，就不能声称决策已稳定，应增加有效抽样或改善参数化。</p>
+<h3>5.5 trace plot 与 rank plot</h3>
+<p>好的轨迹图应像链在共同范围内来回游走，没有长期趋势、长平台或链间分层。轨迹图适合发现明显问题，但BDA3明确提醒只靠肉眼看时间序列图并不可靠。现代 rank plot 比单纯轨迹图更容易显示各链占据不同分布区域。图形必须与 <span class="math-inline">\(\hat R\)</span>、ESS等数值诊断合用。</p>
+<h3>5.6 发散（divergence）</h3>
+<p>发散表示 HMC 数值轨迹无法准确穿过某些后验区域，常见于漏斗、强相关、参数尺度差异大、边界或先验过弱。它不是普通警告；发散后的样本可能系统性漏掉后验区域。</p>
+<p>目标是<strong>采样后发散为0</strong>。可先画发散位置与参数的关系，再检查模型和参数化。提高 <code>adapt_delta</code> 会缩小步长，可能有帮助，但不能替代重参数化；若仅提高到0.99后“警告消失”，仍应确认 ESS、树深和结果稳定。</p>
+<h3>5.7 最大树深（max treedepth）</h3>
+<p>NUTS达到最大树深说明轨迹在允许的计算深度内仍未完成，常提示后验几何困难或采样效率低。它与发散不同：达到树深未必使抽样有偏，但会极慢且可能造成低 ESS。先检查尺度、参数化和相关性；只提高 <code>max_treedepth</code> 可能仅让同一困难运行更久。</p>
+<h3>5.8 E-BFMI</h3>
+<p>能量贝叶斯分数缺失信息（E-BFMI）评估动量重抽样能否有效探索后验能量分布。Stan常以低于约0.3作为警示。低值常见于尺度不匹配、重尾或漏斗几何，应考虑更合理先验、标准化和非中心化。</p>
+<blockquote>
+<p><strong>现代诊断说明</strong>：rank-normalized <span class="math-inline">\(\hat R\)</span>、bulk/tail ESS、MCSE的现行实现、发散/树深的NUTS工作流以及E-BFMI阈值均属于BDA3出版后的Stan实践发展；原书包含split-<span class="math-inline">\(\hat R\)</span>、有效样本量、HMC/NUTS和调参思想，但没有这套完整的现代判定清单。</p>
+</blockquote>
+<hr>
+<h2>6. 问题—原因—修复表</h2>
+<table>
+<thead>
+<tr>
+<th>现象</th>
+<th>可能原因</th>
+<th>优先修复</th>
+<th>不推荐做法</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><span class="math-inline">\(\hat R>1.01\)</span></td>
+<td>链未混合、链太短、多模态、不可识别</td>
+<td>查看分链图；延长链；检查模型；重参数化；合理先验</td>
+<td>删除“不好看”的链</td>
+</tr>
+<tr>
+<td>bulk ESS很低</td>
+<td>高自相关、参数强相关、移动慢</td>
+<td>标准化预测变量；中心/非中心化比较；改善模型参数化</td>
+<td>只增加 thinning</td>
+</tr>
+<tr>
+<td>tail ESS很低</td>
+<td>尾部难探索、重尾、边界</td>
+<td>增加有效抽样；检查先验；重参数化；比较尾部稳定性</td>
+<td>仍报告很多位尾部概率</td>
+</tr>
+<tr>
+<td>MCSE过大</td>
+<td>有效样本不足</td>
+<td>延长采样或提高每秒ESS；减少不必要精度</td>
+<td>把MCSE当后验SD</td>
+</tr>
+<tr>
+<td>发散</td>
+<td>漏斗、曲率剧变、边界、过弱先验</td>
+<td>定位发散；非中心化；标准化；更合理先验；再适度提高 <code>adapt_delta</code></td>
+<td>忽略少量发散</td>
+</tr>
+<tr>
+<td>达到最大树深</td>
+<td>轨迹过长、几何困难</td>
+<td>重参数化/标准化；检查ESS；必要时再提高树深</td>
+<td>只把树深改得很大</td>
+</tr>
+<tr>
+<td>E-BFMI低</td>
+<td>能量探索差、尺度错配或重尾</td>
+<td>检查能量图；重新缩放；非中心化；改进先验</td>
+<td>因 <span class="math-inline">\(\hat R\)</span> 正常就忽略</td>
+</tr>
+<tr>
+<td>链长期不动</td>
+<td>MH提议过大或狭窄区域；数值问题</td>
+<td>调提议尺度；用HMC/NUTS；检查约束</td>
+<td>把重复值删掉</td>
+</tr>
+<tr>
+<td>MH接受率极低</td>
+<td>步长太大或形状不匹配</td>
+<td>缩小步长、匹配后验协方差、分块/变换</td>
+<td>只延长同一低效链</td>
+</tr>
+<tr>
+<td>MH接受率接近100%但ESS低</td>
+<td>步长过小</td>
+<td>增大步长</td>
+<td>把高接受率当优点</td>
+</tr>
+<tr>
+<td>Gibbs锯齿式缓慢移动</td>
+<td>条件参数高度相关</td>
+<td>联合分块、重参数化、参数扩展或HMC</td>
+<td>仅增加保存频率</td>
+</tr>
+<tr>
+<td>不同初始值到不同区域</td>
+<td>多峰或不可识别</td>
+<td>查模型对称性/标签交换；各模态；改模型或专门算法</td>
+<td>只保留最大峰附近链</td>
+</tr>
+<tr>
+<td>先验尺度导致极端模拟值</td>
+<td>先验过宽并非真正“无信息”</td>
+<td>先验预测检查；使用有医学意义的弱信息先验</td>
+<td>用更宽先验掩盖问题</td>
+</tr>
+<tr>
+<td>数值溢出/NaN</td>
+<td>不稳定公式、非法初值、尺度极端</td>
+<td>对数尺度计算；稳定函数；约束与数据检查</td>
+<td>重复运行碰运气</td>
+</tr>
+</tbody></table>
+<p>修改后必须从头重新拟合并重复全部诊断；不能仅因最终数字“看起来合理”而通过。</p>
+<hr>
+<h2>7. 怎样选择中心化还是非中心化</h2>
+<p>可用下面的经验流程：</p>
+<ol>
+<li>组内信息弱、组数少、异质性可能接近0：先试非中心化；</li>
+<li>每组数据很多且组效应识别很强：中心化可能更高效；</li>
+<li>不确定：两种都拟合，用相同目标参数比较发散、<span class="math-inline">\(\hat R\)</span>、bulk/tail ESS、MCSE和每秒ESS；</li>
+<li>两者都差：检查模型识别性、先验、变量尺度及是否需要部分非中心化；</li>
+<li>参数化改变不应改变理论上的后验。若结果的实质结论不同，说明至少一个拟合尚不可靠，或代码/雅可比处理有误。</li>
+</ol>
+<p>医学解释不随参数化改变。<code>z</code>只是计算辅助参数，论文结果仍报告 <span class="math-inline">\(\theta_j,\mu,\tau\)</span>，不要把 <code>z</code> 当临床效应。</p>
+<hr>
+<h2>8. 从诊断到医学结果报告的最低合格线</h2>
+<p>在写“治疗优于对照的后验概率为97%”以前，逐项回答：</p>
+<ul>
+<li>所有链是否到达共同、稳定分布？</li>
+<li>所有主要参数、临床派生量和后验预测量的 <span class="math-inline">\(\hat R\)</span> 是否合格？</li>
+<li>bulk/tail ESS 是否足以支持均值、可信区间及阈值概率？</li>
+<li>MCSE 是否远小于报告精度，且不影响临床决策阈值？</li>
+<li>HMC/NUTS 是否0发散？是否有树深或低E-BFMI警告？</li>
+<li>中心化/非中心化及替代先验的结论是否稳定？</li>
+<li>后验预测检查是否显示模型能生成与观察数据相似的数据？</li>
+</ul>
+<p>若任何关键项不合格，结果应视为“计算尚未验证”，而不是“阴性结果”或“无统计学意义”。</p>
+<h3>建议结果表中的计算列</h3>
+<table>
+<thead>
+<tr>
+<th>参数/临床量</th>
+<th align="right">后验中位数</th>
+<th align="right">95%可信区间</th>
+<th align="right">后验概率</th>
+<th align="right"><span class="math-inline">\(\hat R\)</span></th>
+<th align="right">bulk ESS</th>
+<th align="right">tail ESS</th>
+<th align="right">MCSE</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>总体治疗效应 <span class="math-inline">\(\mu\)</span></td>
+<td align="right">待填</td>
+<td align="right">待填</td>
+<td align="right"><span class="math-inline">\(P(\mu>0)\)</span></td>
+<td align="right">待填</td>
+<td align="right">待填</td>
+<td align="right">待填</td>
+<td align="right">待填</td>
+</tr>
+<tr>
+<td>异质性 <span class="math-inline">\(\tau\)</span></td>
+<td align="right">待填</td>
+<td align="right">待填</td>
+<td align="right">—</td>
+<td align="right">待填</td>
+<td align="right">待填</td>
+<td align="right">待填</td>
+<td align="right">待填</td>
+</tr>
+<tr>
+<td>临床重要获益</td>
+<td align="right">—</td>
+<td align="right">—</td>
+<td align="right"><span class="math-inline">\(P(\mu>\delta)\)</span></td>
+<td align="right">—</td>
+<td align="right">对该指示量检查</td>
+<td align="right">对尾部检查</td>
+<td align="right">待填</td>
+</tr>
+</tbody></table>
+<p>正文不一定展示每个中心的全部诊断，但补充材料应提供完整诊断表与关键图。</p>
+<hr>
+<h2>9. 可直接使用的论文“统计计算方法”段落</h2>
+<blockquote>
+<p>贝叶斯层次模型采用 Stan（通过 R 的 cmdstanr 接口）拟合，使用 No-U-Turn Sampler 进行后验抽样。运行4条独立马尔可夫链，每链共2000次迭代，其中前1000次作为预热并用于步长及质量矩阵适配，其余样本用于推断；未常规稀疏抽样。收敛与抽样效率通过 rank-normalized split-<span class="math-inline">\(\hat R\)</span>、bulk及tail有效样本量、蒙特卡洛标准误、轨迹图和秩图评估，同时检查发散转换、最大树深及E-BFMI。预先规定关键参数的 <span class="math-inline">\(\hat R<1.01\)</span>，且HMC发散次数为0；有效样本量及蒙特卡洛标准误需足以支持所报告的后验区间和临床阈值概率。对弱信息层次结构比较中心化与非中心化参数化，并采用替代先验进行敏感性分析。所有诊断均在主要参数、临床相关派生量及后验预测量上进行。</p>
+</blockquote>
+<p>填写时应追加：软件与包版本、随机种子、实际迭代数、<code>adapt_delta</code>、<code>max_treedepth</code>、先验及敏感性方案。不要把上述模板中的阈值当作已经完成的结果。</p>
+<h3>可直接使用的计算结果段落（合格时）</h3>
+<blockquote>
+<p>4条链的所有关键参数均达到预设收敛标准（最大 <span class="math-inline">\(\hat R=\)</span>[填数]）；最小bulk ESS和tail ESS分别为[填数]和[填数]。未观察到发散转换，达到最大树深的转换为[填数]次，E-BFMI均为[填数/范围]。主要治疗效应后验均值的MCSE为[填数]，相对于其后验标准差[填数]较小，且临床阈值概率在增加抽样后的估计保持稳定。中心化与非中心化模型给出一致的实质结论，[说明何种参数化效率更高]。</p>
+</blockquote>
+<p>若存在未解决警告，应透明报告，且不得使用“模型收敛良好”这一句。</p>
+<hr>
+<h2>10. 医学小白最容易犯的错误</h2>
+<ol>
+<li><strong>把迭代次数当样本量</strong>：患者样本量没有因抽了4000次MCMC而增加。</li>
+<li><strong>把 MCSE 当疗效不确定性</strong>：MCSE小只说明电脑算得准，不说明疗效确定。</li>
+<li><strong>只看 <span class="math-inline">\(\hat R\)</span></strong>：正常 <span class="math-inline">\(\hat R\)</span> 不能抵消发散、低ESS或模型失配。</li>
+<li><strong>只看轨迹图</strong>：单链看起来“毛毛虫状”并不能证明探索了所有模态。</li>
+<li><strong>把预热当有效后验样本</strong>：预热用于适配，应丢弃。</li>
+<li><strong>为降低自相关而机械 thinning</strong>：通常浪费样本，不能修复差参数化。</li>
+<li><strong>把 <code>adapt_delta=0.99</code> 当万能药</strong>：它可能隐藏效率问题，漏斗通常需要重参数化。</li>
+<li><strong>忽略派生量诊断</strong>：LD50、风险差、中心排名和临床阈值概率也必须检查。</li>
+<li><strong>把采样无警告等同模型正确</strong>：仍需先验预测、后验预测与敏感性分析。</li>
+<li><strong>报告过多小数位</strong>：小数精度必须与MCSE、ESS及临床测量精度相称。</li>
+</ol>
+<hr>
+<h2>11. 本批学习结论</h2>
+<p>对医学研究者，MCMC的核心不是会手算转移核，而是建立一条可审计的证据链：</p>
+<p><div class="math-display">\[
+\text{合理模型与先验}
+\rightarrow \text{多链抽样}
+\rightarrow \text{收敛与效率诊断}
+\rightarrow \text{HMC几何诊断}
+\rightarrow \text{敏感性与预测检查}
+\rightarrow \text{医学结果报告}.
+\]</div></p>
+<p>八校案例最重要的计算启示是：层次模型的“信息借用”会形成强参数相关和特殊几何；中心化与非中心化只是同一模型的不同坐标，但可能决定计算能否可靠。最终报告的是治疗效应、异质性和临床概率，不是算法本身；然而没有通过计算诊断，这些医学数字就没有可信的数值基础。</p>
+<h2>原书核对范围</h2>
+<ul>
+<li>BDA3 第10章：直接模拟、拒绝抽样、重要性抽样与重要性重采样；</li>
+<li>第11章：Gibbs、Metropolis–Hastings、多链、预热、split-<span class="math-inline">\(\hat R\)</span>、有效抽样量及层次正态模型；</li>
+<li>第12章：高效重参数化、参数扩展、HMC、NUTS、Stan及八所学校HMC；</li>
+<li>第13章：模态、正态与混合近似、EM及其他近似计算；</li>
+<li>第5章与附录C：八所学校层次模型及R/Stan实现。</li>
+</ul>
+<p>现代阈值和诊断已在正文中单独标为“现代补充”，避免与2013年原书内容混淆。</p>
+<p class="back"><a href="#top">返回目录 ↑</a></p></section>
+<section class="batch" id="batch-7"><div class="batch-label">第 7 批</div><h1>第7批：回归与缺失数据</h1>
+<blockquote>
+<p>原书依据：Gelman et al., <em>Bayesian Data Analysis</em>, 3rd ed.（BDA3）第15.2节（383–388页）、第16.4–16.5节（420–423页）和第18.4–18.6节（456–466页）。本章面向医学初学者：先说明研究问题，再解释模型，最后给出可迁移到医学论文的写法。原书使用的部分旧式先验和计算方法，不能不加判断地照搬到现代医学研究。</p>
+</blockquote>
+<h2>0. 本批的共同主线</h2>
+<p>五个案例分别回答五类问题：</p>
+<ol>
+<li><strong>连续结局如何同时处理个体、地区与时间层级？</strong>——美国总统选举预测；</li>
+<li><strong>有暴露量的事件计数如何比较不同人群？</strong>——警察盘查的层次 Poisson 回归；</li>
+<li><strong>患者嵌套在地区/医院且结局为二分类时如何估计小单位结果？</strong>——政治意见的层次 Logistic 回归；</li>
+<li><strong>多个调查/中心中整列变量缺失时如何借用信息？</strong>——51 次系列民调的多重插补；</li>
+<li><strong>离散问卷中的“不知道”能否当作缺失并进行联合建模？</strong>——斯洛文尼亚民调。</li>
+</ol>
+<p>贝叶斯回归可统一写成：</p>
+<p><div class="math-display">\[
+\text{观测模型}\;p(y\mid\theta),\qquad
+\text{层次模型}\;p(\theta\mid\phi),\qquad
+\text{先验}\;p(\phi).
+\]</div></p>
+<p>缺失数据则还要加入：</p>
+<p><div class="math-display">\[
+p(y_{\rm mis},\theta\mid y_{\rm obs})
+\propto p(y_{\rm obs},y_{\rm mis}\mid\theta)p(\theta),
+\]</div></p>
+<p>以及对“为什么缺失”的假设。插补不是凭空补数，而是对未观测值及其不确定性进行后验预测。</p>
+<hr>
+<h2>1. 美国总统选举预测：层次线性回归</h2>
+<h3>1.1 背景与研究问题</h3>
+<p>BDA3 用截至 1988 年的数据建立模型，预测 1992 年美国总统选举。分析单位是“州 × 选举年份”。结局是某州某年民主党候选人在两党票中的得票比例。</p>
+<ul>
+<li>时间范围：1948–1988 年，共 11 次总统选举；</li>
+<li>原书剔除华盛顿特区及出现第三党获胜的州—年份后，保留 <strong>511 个州—年份观测</strong>；</li>
+<li>原书预测 1992 年 50 个州的结果；</li>
+<li>预测变量分为全国、州、地区三个层级。全国变量包括9月民调支持率、总统支持率和经济增长；州变量包括前一/前两次选举的相对得票、候选人家乡、州经济和意识形态；地区变量包括地区及特定年份修正项。</li>
+</ul>
+<p>研究问题不是简单地拟合 511 个点，而是：如何在只有 11 次全国选举的条件下，获得对新一届选举不过度自信的预测？</p>
+<h3>1.2 数据层级与初步模型的缺陷</h3>
+<p>初步普通线性回归可写为：</p>
+<p><div class="math-display">\[
+y_{st}\sim N(X_{st}\beta,\sigma^2),
+\]</div></p>
+<p>其中 <span class="math-inline">\(s\)</span> 为州、<span class="math-inline">\(t\)</span> 为年份。该模型把 511 个观测视为条件独立，却遗漏同一届选举中各州会共同向民主党或共和党摆动的相关性。</p>
+<p>原书用“11 届选举全国平均残差的均方根”做后验预测检验。普通回归生成的数据，其全国年度波动远小于真实数据（图15.2中的200个模拟点均远低于45度线），所以全国预测区间<strong>虚假地狭窄</strong>。</p>
+<h3>1.3 层次模型与先验</h3>
+<p>扩展模型为：</p>
+<p><div class="math-display">\[
+y_{st}\sim N(X_{st}\beta+a_{r(s)t}+b_t,\sigma^2),
+\]</div></p>
+<p><div class="math-display">\[
+a_{rt}\sim
+\begin{cases}
+N(0,\tau_1^2),&r=\text{三个非南部地区},\\
+N(0,\tau_2^2),&r=\text{南部},
+\end{cases}
+\qquad b_t\sim N(0,\tau_b^2).
+\]</div></p>
+<p>模型加入 11 个年份效应和 44 个“地区 × 年份”效应，共 55 个变化系数及三个方差分量。原书对 <span class="math-inline">\(\sigma,\tau_1,\tau_2,\tau_b\)</span> 使用均匀超先验，对20个原始回归系数使用非信息先验。书中还报告，把均匀先验放在方差而非标准差上，推断基本相同。</p>
+<p>**现代医学分析提醒：**均匀尺度先验和不适定平坦先验不宜机械照抄。可对标准化后的固定效应使用弱信息正态先验，对标准差使用 half-normal 或 half-t 先验，并通过先验预测检查确认其允许的结局范围合理。</p>
+<h3>1.4 实现思路（Stan 伪代码）</h3>
+<pre><code class="language-stan">data {
+  int&lt;lower=1&gt; N;
+  int&lt;lower=1&gt; T;
+  int&lt;lower=1&gt; RT;
+  matrix[N, K] X;
+  vector[N] y;
+  array[N] int&lt;lower=1, upper=T&gt; year;
+  array[N] int&lt;lower=1, upper=RT&gt; region_year;
+}
+parameters {
+  vector[K] beta;
+  vector[T] z_year;
+  vector[RT] z_region_year;
+  real&lt;lower=0&gt; sigma;
+  real&lt;lower=0&gt; tau_year;
+  real&lt;lower=0&gt; tau_region;
+}
+transformed parameters {
+  vector[T] b_year = tau_year * z_year;
+  vector[RT] a_region_year = tau_region * z_region_year;
+}
+model {
+  beta ~ normal(0, 1);                 // 需先标准化变量
+  z_year ~ std_normal();
+  z_region_year ~ std_normal();
+  sigma ~ normal(0, 0.2);
+  tau_year ~ normal(0, 0.1);
+  tau_region ~ normal(0, 0.1);
+  y ~ normal(X * beta + b_year[year] +
+             a_region_year[region_year], sigma);
+}
+</code></pre>
+<p>预测新年份时，不能把新年度和新“地区 × 年度”效应简单设为0。每个后验抽样中，应从 <span class="math-inline">\(N(0,\tau_b^2)\)</span> 及对应地区分布抽取新的随机效应，再生成预测结局；这正是预测区间比普通回归更诚实的原因。</p>
+<h3>1.5 诊断与原书结果</h3>
+<ul>
+<li>原书以 EM 获得起点，再运行向量 Gibbs；</li>
+<li>10 条平行链；500步后所有参数 <span class="math-inline">\(\hat R<1.1\)</span>；</li>
+<li>各固定效应的后验中位数方向均符合预期；三个层次标准差估计不精确，体现只有11届选举时方差分量本来就难估；</li>
+<li>对1992年数据，模型预测民主党赢得全国选举人票的概率为 <strong>85%</strong>；各州预测标准误约 <strong>5%–6%</strong>；</li>
+<li>层次模型下，同一全国残差检验的200个模拟点在45度线两侧均匀分布（图15.3），说明它修复了该项失拟。</li>
+</ul>
+<p>不能把“85%”解释为模型有85%的准确率；这是在给定模型、先验、截至1988年的数据以及1992年协变量条件下，对一次具体事件的预测概率。</p>
+<h3>1.6 医学迁移：患者嵌套医院、重复年份的连续结局</h3>
+<p>对应场景：患者 <span class="math-inline">\(i\)</span> 嵌套医院 <span class="math-inline">\(j\)</span>，医院又在年份 <span class="math-inline">\(t\)</span> 被重复观察；结局为住院天数经变换、治疗后量表分数或连续生物标志物。</p>
+<p><div class="math-display">\[
+y_{ijt}\sim N(\alpha+X_{ijt}\beta+u_j+v_t+w_{jt},\sigma^2).
+\]</div></p>
+<p>如果要预测一家<strong>新医院</strong>或<strong>新年份</strong>，必须把新层级效应的不确定性纳入预测，而不能只使用总体均值。</p>
+<h3>1.7 医学论文写法示例</h3>
+<p><strong>统计学方法段：</strong></p>
+<blockquote>
+<p>采用贝叶斯层次线性回归分析治疗后连续结局。模型纳入预先指定的患者层协变量，并设置医院随机截距、年份随机截距及医院—年份随机效应，以反映同院患者和同期观测的相关性。连续协变量在建模前中心化并按两个标准差缩放；固定效应采用弱信息正态先验，层次标准差采用半正态先验。使用4条MCMC链进行后验抽样，并通过 <span class="math-inline">\(\hat R\)</span>、有效样本量、轨迹图、发散和后验预测检查评价计算及模型拟合。</p>
+</blockquote>
+<p><strong>结果段模板：</strong></p>
+<blockquote>
+<p>调整协变量后，治疗效应的后验中位数为[数值]，95%可信区间为[下限，上限]，达到预设最小临床重要差异的后验概率为[数值]。医院间标准差为[数值]，提示[低/中/高]程度的中心异质性。纳入新医院效应后的预测区间为[范围]，宽于仅基于固定效应的区间。后验预测分布能够/不能重现不同年份的总体波动。</p>
+</blockquote>
+<h3>1.8 常见误读与敏感性分析</h3>
+<ul>
+<li>511个州—年份不等于有511个独立的全国选举信息；全国变量的有效重复仅约11次。</li>
+<li>后验预测检查通过一项统计量，不代表整个模型完全正确。</li>
+<li>随机效应收缩不是“修改原始数据”，而是对不稳定单位估计进行部分汇总。</li>
+<li>敏感性分析应比较不同层次标准差先验、是否纳入随机斜率、正态与稳健 <span class="math-inline">\(t\)</span> 误差，以及留一年/留一中心预测。</li>
+</ul>
+<hr>
+<h2>2. 警察盘查：带 offset 的层次 Poisson 回归</h2>
+<h3>2.1 背景与数据层级</h3>
+<p>原书分析纽约市警察在1998–1999年15个月内约 <strong>175,000</strong> 条“拦停与搜查”记录，比较黑人、西班牙裔和白人。其他族群约占拦停的4%，因潜在分类误差被排除。</p>
+<p>全市汇总中：</p>
+<ul>
+<li>黑人和西班牙裔分别占拦停的51%和33%，但分别占城市人口26%和24%；</li>
+<li>以1997年纽约州刑事司法服务部门（DCJS）同族群逮捕数作为潜在犯罪暴露的代理量，拦停/逮捕比为白人1.24、黑人1.54、西班牙裔1.72；据此黑人和西班牙裔比白人分别高23%和39%。</li>
+</ul>
+<p>为避免族群居住地区与辖区犯罪水平混杂，原书使用 <strong>75个警区</strong>，并按警区黑人比例分成 <code>&lt;10%</code>、<code>10%–40%</code>、<code>&gt;40%</code> 三组，每组约占警区三分之一。四类罪名（暴力、武器、财产、毒品）分别建模，因此共有 3类警区 × 4类罪名 = <strong>12个独立分析子集</strong>。</p>
+<h3>2.2 模型与参数含义</h3>
+<p>对族群 <span class="math-inline">\(e\)</span>、警区 <span class="math-inline">\(p\)</span>：</p>
+<p><div class="math-display">\[
+y_{ep}\sim\operatorname{Poisson}\{n_{ep}\exp(\alpha_e+u_p+\epsilon_{ep})\},
+\]</div></p>
+<p><div class="math-display">\[
+u_p\sim N(0,\sigma_u^2),\qquad
+\epsilon_{ep}\sim N(0,\sigma_\epsilon^2).
+\]</div></p>
+<ul>
+<li><span class="math-inline">\(y_{ep}\)</span>：该族群在该警区的拦停数；</li>
+<li><span class="math-inline">\(n_{ep}\)</span>：上一年该族群该罪名逮捕数，乘 <span class="math-inline">\(15/12\)</span> 调整到15个月，作为 <strong>offset</strong>；</li>
+<li><span class="math-inline">\(\alpha_e\)</span>：控制警区后，各族群相对于逮捕基线的拦停率；</li>
+<li><span class="math-inline">\(u_p\)</span>：警区差异；</li>
+<li><span class="math-inline">\(\epsilon_{ep}\)</span>：额外 Poisson 变异，即过度离散。</li>
+</ul>
+<p>关注量为 <span class="math-inline">\(\exp(\alpha_e)\)</span> 及族群间比值。offset 的系数固定为1，因此它代表“暴露机会”，不是普通预测变量。</p>
+<p>原书未在这两页逐项列出所有先验分布或完整数值表，计算使用 Bugs（Stan 的前身）。因此本章不杜撰链数、迭代数或可信区间。</p>
+<h3>2.3 现代 Stan 伪代码</h3>
+<pre><code class="language-stan">data {
+  int N;
+  int E;
+  int P;
+  array[N] int&lt;lower=0&gt; y;
+  vector&lt;lower=0&gt;[N] exposure;
+  array[N] int&lt;lower=1, upper=E&gt; ethnicity;
+  array[N] int&lt;lower=1, upper=P&gt; precinct;
+}
+parameters {
+  vector[E] alpha;
+  vector[P] z_precinct;
+  vector[N] z_obs;
+  real&lt;lower=0&gt; sigma_precinct;
+  real&lt;lower=0&gt; sigma_over;
+}
+model {
+  alpha ~ normal(0, 1);
+  z_precinct ~ std_normal();
+  z_obs ~ std_normal();
+  sigma_precinct ~ normal(0, 0.5);
+  sigma_over ~ normal(0, 0.5);
+  y ~ poisson_log(log(exposure) + alpha[ethnicity]
+                  + sigma_precinct * z_precinct[precinct]
+                  + sigma_over * z_obs);
+}
+</code></pre>
+<p>实际医学项目可用负二项分布替代“观测层正态随机效应”，并比较两者的后验预测拟合。</p>
+<h3>2.4 原书结果与正确解读</h3>
+<p>控制警区并以逮捕数为基线后：</p>
+<ul>
+<li>暴力犯罪相关拦停：黑人和西班牙裔分别为白人的 <strong>2.5倍和1.9倍</strong>；</li>
+<li>武器犯罪相关拦停：分别为白人的 <strong>1.8倍和1.6倍</strong>；</li>
+<li>较少见的财产和毒品类别中，按同警区既往逮捕数比例，白人拦停率略高或更高；</li>
+<li>加入月份后，15个月中的拦停率大致恒定，未给族群比较增加有用信息。</li>
+</ul>
+<p>这些是经模型和代理基线调整后的统计模式，<strong>不能单独证明歧视或因果机制</strong>。上一年逮捕数并不是真实犯罪率，可能本身受执法行为、报告机会和制度偏差影响。</p>
+<h3>2.5 医学迁移：多医院事件计数</h3>
+<p>例如比较多医院院内感染数：</p>
+<p><div class="math-display">\[
+y_{jk}\sim\operatorname{NegBinomial}(E_{jk}\lambda_{jk},\phi),
+\quad
+\log\lambda_{jk}=\alpha+\beta\,\text{treatment}_{jk}+u_j,
+\]</div></p>
+<p>其中 <span class="math-inline">\(E_{jk}\)</span> 是患者日、导管日或手术台次。若把“住院人数”误当普通协变量，而不是使用 <span class="math-inline">\(\log E\)</span> 作为 offset，率比就可能没有清楚的医学含义。</p>
+<h3>2.6 医学论文写法示例</h3>
+<p><strong>方法段：</strong></p>
+<blockquote>
+<p>采用贝叶斯层次负二项回归比较各组院内感染发生率，以导管日的自然对数作为offset，并设置医院随机截距以处理院内相关性。报告发生率比及95%可信区间。使用后验预测检查评估零计数、极端医院和过度离散的再现情况，并以层次Poisson模型作为敏感性分析。</p>
+</blockquote>
+<p><strong>结果段模板：</strong></p>
+<blockquote>
+<p>研究期间观察到[事件数]例感染，共[暴露量]导管日。调整医院差异及预设协变量后，干预组相对于对照组的感染发生率比为[IRR]（95%可信区间[范围]）；IRR&lt;1的后验概率为[数值]，达到预设20%相对降低的概率为[数值]。医院间标准差为[数值]。负二项模型能够重现观察到的零计数与极端计数；替换为Poisson模型后[结论是否改变]。</p>
+</blockquote>
+<h3>2.7 诊断、敏感性与误读</h3>
+<ul>
+<li>检查过度离散、过多零值、异常中心、offset 是否准确及不同暴露定义；</li>
+<li>报告 <span class="math-inline">\(\hat R\)</span>、有效样本量、发散及后验预测计数分布；</li>
+<li>用替代暴露量、负二项似然、排除极端中心和随机斜率做敏感性分析；</li>
+<li>率比不是风险比；计数多可能只是暴露时间更长；</li>
+<li>层次调整不能消除未测量混杂，也不能把代理暴露变成真实病因暴露。</li>
+</ul>
+<hr>
+<h2>3. 政治意见：层次 Logistic 回归与后分层</h2>
+<h3>3.1 背景、样本结构与目标</h3>
+<p>原书使用1988年总统选举前一周的 <strong>7次 CBS News 全国民调</strong>，研究受访者支持共和党候选人的概率。结果编码为共和党=1、民主党=0，未决定者排除。</p>
+<p>第一阶段按人口学特征和州拟合个体层 Logistic 回归；第二阶段用美国人口普查的类别人数做后分层。类别由以下因素交叉形成：</p>
+<ul>
+<li>性别2类；</li>
+<li>族群2类（非裔/其他）；</li>
+<li>年龄4类；</li>
+<li>教育4类；</li>
+<li>50州。</li>
+</ul>
+<p>共 <span class="math-inline">\(2\times2\times4\times4\times50=\mathbf{3200}\)</span> 个“人口学 × 州”单元。许多单元样本很少甚至为0，因此必须部分汇总。</p>
+<h3>3.2 模型与后分层</h3>
+<p>个体模型：</p>
+<p><div class="math-display">\[
+y_i\sim\operatorname{Bernoulli}(p_i),\qquad
+\operatorname{logit}(p_i)=X_i\beta.
+\]</div></p>
+<p>设计矩阵包含性别、族群、年龄、教育、性别×族群、年龄×教育、四地区以及州指标。各批回归系数使用以0为中心、标准差由数据层次估计的独立正态分布；原书给标准差使用均匀先验密度。</p>
+<p>对每个后分层单元 <span class="math-inline">\(j\)</span> 得到平均响应 <span class="math-inline">\(\theta_j\)</span> 后，州 <span class="math-inline">\(s\)</span> 的意见估计为：</p>
+<p><div class="math-display">\[
+\theta_s=\frac{\sum_{j\in s}N_j\theta_j}{\sum_{j\in s}N_j},
+\]</div></p>
+<p>其中 <span class="math-inline">\(N_j\)</span> 是人口普查中该类成年人数量。这个步骤把样本构成还原到目标人群构成，同时把模型的不确定性传播到州级结果。</p>
+<h3>3.3 原书结果</h3>
+<p>原书图16.6报告各批系数有限总体标准差的后验中位数、50%区间和95%区间：</p>
+<ul>
+<li>族群是最重要的人口学因素；</li>
+<li>州也解释了大量变异；</li>
+<li>加入最重要因素的交互后，“族群 × 州/地区”交互出乎意料地大，即非裔与其他族群的差异在各州间明显不同。</li>
+</ul>
+<p>原书本节重点是方差分析展示，不提供可逐州转录的样本量、支持率数值或完整MCMC诊断。因此不得杜撰州级估计和可信区间。</p>
+<h3>3.4 R/Stan 实现框架</h3>
+<pre><code class="language-r"># 1. 拟合多层 logistic 模型（示意）
+# republican ~ sex + ethnicity + age + education +
+#   sex:ethnicity + age:education + region +
+#   (1 | state) + (1 | ethnicity:state)
+
+# 2. 建立完整的3200个普查单元 poststrat
+# 3. 对每个后验抽样计算每个单元的预测概率 p_draw[j]
+# 4. 州级后分层
+# theta_state_draw = sum(N_j * p_draw[j]) / sum(N_j)
+</code></pre>
+<p>现代实现应考虑非中心化参数化、合理的相关随机斜率结构，并对所有人口学组合进行先验预测检查。若某些单元在目标人口中存在但模型训练数据完全不覆盖，结果依赖模型外推，应单独标记。</p>
+<h3>3.5 医学迁移：患者嵌套医院</h3>
+<p>对应场景是患者的二分类结局（死亡、缓解、不良事件），患者嵌套医院且医院服务人群构成不同：</p>
+<p><div class="math-display">\[
+y_{ij}\sim\operatorname{Bernoulli}(p_{ij}),
+\quad
+\operatorname{logit}(p_{ij})=\alpha+X_{ij}\beta+u_j+Z_{ij}b_j.
+\]</div></p>
+<p>如果目标是比较医院标准化结局，不能只报告随机效应。应明确采用：</p>
+<ul>
+<li><strong>直接标准化</strong>：各医院都作用于同一个参考患者群；或</li>
+<li><strong>后分层</strong>：按目标人群各风险层人数加权。</li>
+</ul>
+<h3>3.6 医学论文写法示例</h3>
+<p><strong>方法段：</strong></p>
+<blockquote>
+<p>采用贝叶斯层次Logistic回归估计30日死亡风险，患者嵌套于医院。模型纳入预先指定的患者风险因素，设置医院随机截距，并评估治疗效应在医院间的随机斜率。医院标准化死亡风险通过将每次后验抽样预测应用于共同参考人群后求平均获得。报告风险、风险差、优势比及达到临床阈值的后验概率。</p>
+</blockquote>
+<p><strong>结果段模板：</strong></p>
+<blockquote>
+<p>共纳入[人数]名患者、[医院数]家医院，30日死亡[事件数]例。经病例组合标准化后，总体死亡风险为[数值]（95%可信区间[范围]）；医院标准化风险范围为[范围]，医院间标准差为[数值]。治疗降低死亡风险的后验概率为[数值]，绝对风险降低超过[阈值]的概率为[数值]。对医院服务人群重新加权及改变层次先验后，结论[稳定/发生变化]。</p>
+</blockquote>
+<h3>3.7 诊断、敏感性与常见误读</h3>
+<ul>
+<li>检查分离、稀疏单元、极端预测概率、校准、后验预测的州/医院事件数；</li>
+<li>后分层只校正模型中包含且人口分布已知的变量，不能自动消除所有选择偏倚；</li>
+<li>OR 不能直接解释为风险比，结局常见时差异尤其大；</li>
+<li>交互方差较大只说明异质性，不自动提供因果解释；</li>
+<li>敏感性分析包括不同先验、交互结构、目标人口权重、排除无重叠单元及不同标准化人群。</li>
+</ul>
+<hr>
+<h2>4. 51次系列民调：层次多重插补</h2>
+<h3>4.1 背景与缺失结构</h3>
+<p>原书研究1988年美国总统大选前6个月的公众意见，汇集 <strong>9家机构的51次全国民调</strong>。目标是研究不同人群投票意向的时间趋势。</p>
+<p>核心困难不是零星漏答，而是各调查问卷不一致：</p>
+<ul>
+<li>自报政治意识形态在51次调查中的10次完全未询问；</li>
+<li>对国家经济及两位候选人意识形态的看法在不足一半调查中询问；</li>
+<li>若每次调查单独插补，整道题未问时没有本调查内信息；</li>
+<li>若把所有调查简单合并，会忽略时间、调查机构和抽样方法差异。</li>
+</ul>
+<p>原书采用折中方案：每次调查有自己的插补模型参数，但通过层次模型连接，从而对“个别受访者漏答”主要借用本调查信息，对“整道题未问”则更多借用其他调查及该调查已回答问题的信息。</p>
+<h3>4.2 数据层级、模型和先验</h3>
+<p>模型包含 <span class="math-inline">\(Q=15\)</span> 个问题、<span class="math-inline">\(S=51\)</span> 次调查及调查日期。个体 <span class="math-inline">\(i\)</span> 在调查 <span class="math-inline">\(s\)</span> 的完整响应向量：</p>
+<p><div class="math-display">\[
+y_{si}\mid\mu_s,\Sigma\sim N_{15}(\mu_s,\Sigma).
+\]</div></p>
+<p>调查均值再由调查层协变量 <span class="math-inline">\(x_s\)</span> 建模：</p>
+<p><div class="math-display">\[
+\mu_s\mid X,B,\Psi\sim N_{15}(Bx_s,\Psi),
+\quad \Psi=\operatorname{Diag}(\tau_1^2,\ldots,\tau_{15}^2).
+\]</div></p>
+<p>因此每个问题的调查均值可随日期、机构等协变量变化，同时在调查间部分汇总。原书采用数学上方便的非信息先验：对 <span class="math-inline">\(B\)</span> 平坦、<span class="math-inline">\(\Sigma\)</span> 使用 <span class="math-inline">\(|\Sigma|^{-(Q+1)/2}\)</span> 型先验，并对各 <span class="math-inline">\(\tau_q^2\)</span> 使用原书给定的非信息形式。若完整回答15题的个体少于15人，原书明确指出必须给 <span class="math-inline">\(\Sigma\)</span> 使用适当先验。</p>
+<p>**离散变量处理：**原书仍使用连续多元正态模型。理由是缺失最多的意见量表近似连续，而性别、族群、投票意向等高度离散变量几乎完整；需要离散值时再四舍五入。这是实用近似，不是普适最佳方案。现代分析可使用潜变量、多项/有序回归或联合建模。</p>
+<h3>4.3 计算流程与诊断</h3>
+<p>原书认为普通 Gibbs/Metropolis 对该大数据过慢，使用专门程序：</p>
+<ol>
+<li>按缺失比例排列变量，以数据增强补足使缺失结构成为近似单调模式所需的部分；</li>
+<li>在单调模式下抽取层次模型参数 <span class="math-inline">\((B,\Sigma,\Psi)\)</span>；</li>
+<li>条件于这些参数抽取51个调查均值；</li>
+<li>重复产生多套完整数据，分析时传播插补内与插补间变异。</li>
+</ol>
+<p>抽样和后分层权重未用于插补，因为权重依据的人口学变量大多已包含在模型中；但计算总体平均值时仍使用调查权重。</p>
+<p>关键诊断不是只看链收敛，而是比较“已观察值”和“插补值”的分布、时间趋势及调查机构差异。原书早期模型没有把时间纳入候选人意识形态评分模型，观察数据呈时间趋势而插补值没有；图形诊断暴露了模型缺陷，加入时间后得到修正。</p>
+<h3>4.4 原书结果</h3>
+<ul>
+<li>收入在调查中的估计平均值约 <strong>31,000–37,000美元</strong>，变异超过单纯抽样误差；部分原因是机构使用不同收入分组编码；</li>
+<li>未询问收入的调查具有很大的误差条，反映收入与其他问题相关性不强、调查间又有显著变异；</li>
+<li>Dukakis 被感知的意识形态在竞选后期更偏自由派，观察值和修正后插补值都重现了该时间趋势；</li>
+<li>图18.2误差条包含插补内抽样方差与插补间方差，内层括号仅示插补内标准差。</li>
+</ul>
+<p>原书本节没有给出统一的“最终投票效应估计”或现代MCMC诊断表；它的主要结论是展示插补建模和插补检查，而非提供一个单一效应量。</p>
+<h3>4.5 医学迁移：多中心随访缺失</h3>
+<p>对应场景：多中心队列中，部分中心未测某个生物标志物，另一些中心则有患者级漏测；中心还处于不同随访时期。</p>
+<p>合理模型至少包含：</p>
+<ul>
+<li>与缺失及结局相关的患者基线变量；</li>
+<li>中心、时间、治疗组及其必要交互；</li>
+<li>结局本身和辅助变量；</li>
+<li>中心层随机效应，区分患者级漏测与中心整列未测。</li>
+</ul>
+<p>若某中心从未测量某指标，该中心的插补几乎完全依赖跨中心可交换性及辅助变量；可信区间应明显变宽，不能生成看似精确的“补全值”。</p>
+<h3>4.6 插补模型与分析模型相容性</h3>
+<p>插补模型应至少包含最终分析模型中的：</p>
+<ul>
+<li>结局、暴露/治疗、所有调整变量；</li>
+<li>非线性项、交互项和层次结构；</li>
+<li>与缺失相关的辅助变量；</li>
+<li>生存分析中的事件指示及适当的累计基线风险摘要。</li>
+</ul>
+<p>如果分析模型含“治疗×性别”，但插补模型只含两个主效应，插补会把真实交互向0拉；如果分析模型按医院聚类而插补忽略医院，标准误可能偏小。链式方程插补中的各条件模型也可能彼此不对应任何一致的联合分布，应检查边际分布和关键关系，而不能只因软件成功运行就认定有效。</p>
+<h3>4.7 医学论文写法示例</h3>
+<p><strong>方法段：</strong></p>
+<blockquote>
+<p>缺失数据主要来自患者漏访及部分中心未实施某项检测。主分析在MAR假设下采用贝叶斯层次联合模型多重插补。插补模型纳入结局、治疗、所有分析协变量、中心与随访时间、预先指定的交互项以及与缺失相关的辅助变量，并设置中心层随机效应。每个后验抽样生成完整数据并拟合预设分析模型，使缺失值、模型参数及中心差异的不确定性一并传播。通过比较观察值与插补值的分布、中心差异和时间趋势进行插补诊断。</p>
+</blockquote>
+<p><strong>结果段模板：</strong></p>
+<blockquote>
+<p>[变量]缺失[比例]，其中[比例]属于患者级漏测，[中心数]个中心完全未测。插补值在观察数据支持较弱的中心表现出更宽的不确定性。插补后的主要治疗效应为[数值]（95%可信区间[范围]），与完整病例结果[一致/不同]。在MNAR偏移敏感性分析中，将缺失结局设定为比MAR预测平均差[δ]后，达到临床获益阈值的后验概率由[数值]变为[范围]。</p>
+</blockquote>
+<h3>4.8 常见误读与敏感性分析</h3>
+<ul>
+<li>多重插补不是用总体均值填满空格；每套数据都应反映随机不确定性。</li>
+<li>“整道题没问”不必然是MCAR；若是否询问与时期、中心能力或疾病严重度相关，应纳入这些变量。</li>
+<li>插补次数不是越少越好；缺失信息高时应增加后验抽样/插补数并检查Monte Carlo误差。</li>
+<li>必做：完整病例比较、替代插补模型、离散变量专用模型、不同中心随机效应、去除/加入调查权重，以及 MNAR delta-adjustment 或 pattern-mixture 敏感性分析。</li>
+</ul>
+<hr>
+<h2>5. 斯洛文尼亚民调：离散缺失数据与数据增强</h2>
+<h3>5.1 背景与原始数据</h3>
+<p>1990年斯洛文尼亚独立公投前，<strong>2074名</strong>成年人回答三个问题：</p>
+<ol>
+<li>是否支持独立；</li>
+<li>是否支持脱离；</li>
+<li>是否会参加公投。</li>
+</ol>
+<p>公投规则把不参加等同投“不”，因此关注参数为真实人群中“参加且支持独立”的比例 <span class="math-inline">\(\theta\)</span>。第二个问题本身不进入 <span class="math-inline">\(\theta\)</span>，但可辅助插补第一或第三题的“不知道（DK）”。原书表18.1给出完整 <span class="math-inline">\(3\times3\times3\)</span> 计数表。</p>
+<p>粗略分析若删除独立或出席问题上的DK，仅用可用病例，得到 <span class="math-inline">\(1439/1549=0.93\)</span>；若把所有DK当“不”，则只有 <span class="math-inline">\(1439/2074=0.69\)</span>。另据未列入表中的原始样本信息，最悲观估计为 <span class="math-inline">\(1251/2074\)</span>。三种处理差异巨大，说明缺失机制决定结论。</p>
+<h3>5.2 模型、先验与MAR假设</h3>
+<p>把潜在完整回答视为 <span class="math-inline">\(2\times2\times2=8\)</span> 个单元的多项分布：</p>
+<p><div class="math-display">\[
+n=(n_{ijk})\sim\operatorname{Multinomial}(2074,\pi),
+\qquad
+\theta=\pi_{101}+\pi_{111}.
+\]</div></p>
+<p>DK 被当作部分分类观测：它只知道属于若干可能单元。共有18种部分分类模式。对第 <span class="math-inline">\(p\)</span> 种模式，可进入集合 <span class="math-inline">\(S_p\)</span> 中某单元 <span class="math-inline">\((i,j,k)\)</span> 的条件概率与 <span class="math-inline">\(\pi_{ijk}\)</span> 成比例。</p>
+<p>原书使用：</p>
+<p><div class="math-display">\[
+\pi\sim\operatorname{Dirichlet}(0.1,\ldots,0.1).
+\]</div></p>
+<p>使用全0参数的非适当先验时，因完全观察计数中有一个0单元，后验不适定；0.1是为得到适当且弥散后验的方便但任意选择，原书明确要求做先验敏感性分析。</p>
+<p>MAR 假设允许某题是否回答取决于其他已观察问题，但不能再依赖该题未观察到的真实答案。例如，独立问题的DK概率可以依赖已观察的“脱离”和“出席”回答，但在给定它们后不能仍因真实支持独立与否而不同。</p>
+<h3>5.3 EM 与数据增强实现</h3>
+<p><strong>EM求后验众数：</strong></p>
+<ol>
+<li>E步：按当前 <span class="math-inline">\(\pi\)</span> 在每种DK模式允许的单元间按比例分配期望计数；</li>
+<li>M步：</li>
+</ol>
+<p><div class="math-display">\[
+\pi_{ijk}^{new}=\frac{E(n_{ijk})+0.1}{2074+0.8};
+\]</div></p>
+<ol start="3">
+<li>原书使用极严的 <span class="math-inline">\(10^{-16}\)</span> 变化阈值停止。</li>
+</ol>
+<p>**数据增强：**每次迭代先用多项分布随机分配DK病例，再从完整计数对应的 Dirichlet 后验抽取 <span class="math-inline">\(\pi\)</span>，最后计算 <span class="math-inline">\(\theta\)</span>。</p>
+<pre><code class="language-r"># 伪代码
+for (iter in 1:n_iter) {
+  for (p in missing_patterns) {
+    prob &lt;- pi[allowed_cells[[p]]] /
+            sum(pi[allowed_cells[[p]]])
+    imputed_counts[p, ] &lt;- rmultinom(1, r[p], prob)
+  }
+  n_complete &lt;- observed_counts + colSums(imputed_counts)
+  pi &lt;- rdirichlet(1, n_complete + rep(0.1, 8))
+  theta[iter] &lt;- pi[cell_101] + pi[cell_111]
+}
+</code></pre>
+<h3>5.4 原书诊断与结果</h3>
+<ul>
+<li>EM 后验众数：<span class="math-inline">\(\theta=0.882\)</span>；</li>
+<li>SEM在logit尺度估计方差并经聚类设计效应近似膨胀后，95%区间为 <strong>[0.857, 0.903]</strong>；</li>
+<li>数据增强共保留1000个后验抽样：20条序列，各100次，取后半段；所有参数 <span class="math-inline">\(\hat R<1.1\)</span>；</li>
+<li>后验中位数：<span class="math-inline">\(\theta=0.883\)</span>；经聚类设计效应近似调整后的95%区间为 <strong>[0.859, 0.904]</strong>；</li>
+<li>实际结果为符合资格人群的 <strong>88.5%</strong> 参加并投赞成票。</li>
+</ul>
+<p>大样本下正态近似与完整后验接近，但这不证明MAR正确。原书也说明其为简化而把替代受访者当原受访者，并忽略聚类后再近似膨胀方差；更完整分析应直接联合建模抽样设计和替代机制。</p>
+<h3>5.5 医学迁移：随访问卷中的“不知道/未评估”</h3>
+<p>例如患者回答“是否缓解”“是否恢复工作”“是否停药”，其中DK或未评估可被视作部分分类信息。辅助问题可能提高插补精度，但必须判断DK究竟是：</p>
+<ul>
+<li>普通漏答；</li>
+<li>无法判断但潜在状态仍存在；</li>
+<li>真正独立的临床类别；</li>
+<li>因病情恶化、死亡或退出导致的结构性缺失。</li>
+</ul>
+<p>死亡后的生活质量“未评估”不能简单插补为潜在生存者回答；这涉及复合终点、截断或 estimand 定义。</p>
+<h3>5.6 医学论文写法示例</h3>
+<p><strong>方法段：</strong></p>
+<blockquote>
+<p>三项二分类随访问卷联合建模为八单元多项分布，“不知道”作为部分分类观测。主分析假定在给定其他已观察回答及基线变量后缺失为MAR，单元概率采用Dirichlet弱信息先验。通过数据增强交替抽取缺失类别和单元概率，并从每次后验抽样计算“缓解且恢复工作”的联合概率。另通过改变Dirichlet浓度及MNAR选择偏移评估敏感性。</p>
+</blockquote>
+<p><strong>结果段模板：</strong></p>
+<blockquote>
+<p>共[人数]名患者，其中[比例]至少一题回答“不知道”。删除不完整病例得到联合成功比例[数值]，将全部“不知道”视作失败得到[数值]。MAR联合模型的后验中位数为[数值]（95%可信区间[范围]）。在假定未回答者成功优势为已回答者的[0.5–1.0]倍时，后验中位数范围为[范围]，临床结论[稳定/不稳定]。</p>
+</blockquote>
+<h3>5.7 常见误读与敏感性分析</h3>
+<ul>
+<li>DK 不天然等于随机缺失；把它当缺失必须有临床和问卷机制依据。</li>
+<li>“实际结果落在可信区间内”不是对模型有效性的充分验证。</li>
+<li>Dirichlet(0.1)不是无信息真理；应比较0.5、1或有医学信息的先验。</li>
+<li>设计聚类只在分析后膨胀标准误是近似方法；现代分析宜把抽样层级直接纳入模型。</li>
+<li>MNAR可通过选择模型或 pattern-mixture/delta 参数表达“未回答者更可能失败”，并报告结论随不可识别参数变化的范围。</li>
+</ul>
+<hr>
+<h2>6. MCAR、MAR、MNAR：医学报告必须写清的边界</h2>
+<table>
+<thead>
+<tr>
+<th>机制</th>
+<th>通俗含义</th>
+<th>医学例子</th>
+<th>仅靠观察数据能否验证</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>MCAR</td>
+<td>缺失与已观察及未观察值均无关</td>
+<td>随机损坏一批血样且与患者无关</td>
+<td>不能完全验证；可检查与已观察变量的关联</td>
+</tr>
+<tr>
+<td>MAR</td>
+<td>给定已观察信息后，缺失不再依赖未观察真值</td>
+<td>重症患者更易失访，但严重度已充分记录并纳入模型</td>
+<td>不能由数据证明，需领域论证</td>
+</tr>
+<tr>
+<td>MNAR</td>
+<td>即使给定已观察信息，缺失仍依赖未观察真值</td>
+<td>疼痛越重越不愿回答，而真实疼痛未被其他变量充分解释</td>
+<td>不可由观察数据识别，需敏感性参数/外部信息</td>
+</tr>
+</tbody></table>
+<p>“MAR”是条件性陈述，不是说缺失与任何变量都无关。加入与缺失和结局都相关的辅助变量，可使MAR更可信，但永远不能从数据中证明MNAR不存在。</p>
+<p>医学论文至少报告：各变量缺失比例、缺失模式、缺失原因已知程度、主分析机制假设、插补变量、层次/纵向结构、插补诊断、完整病例比较和MNAR敏感性分析。</p>
+<hr>
+<h2>7. 本批统一的计算与报告检查单</h2>
+<h3>7.1 回归模型</h3>
+<ul>
+<li>分析单位与聚类单位是否区分清楚；</li>
+<li>连续、二分类、计数结局是否使用合适似然与连接函数；</li>
+<li>计数模型是否有正确的暴露 offset；</li>
+<li>随机效应是否覆盖医院、时间和必要的随机斜率；</li>
+<li>先验是否经过先验预测检查；</li>
+<li>报告4条或更多链、迭代/预热、<span class="math-inline">\(\hat R\)</span>、ESS、Monte Carlo标准误和发散；</li>
+<li>后验预测是否重现总体均值、中心差异、尾部、零值和时间趋势；</li>
+<li>预测新医院/新时期时是否抽取新层级效应。</li>
+</ul>
+<h3>7.2 缺失数据</h3>
+<ul>
+<li>分开报告患者级漏测、中心整列未测、失访和结构性缺失；</li>
+<li>插补模型是否包含结局、暴露、全部分析项、交互、非线性、时间和中心；</li>
+<li>插补值是否处于合理取值范围；</li>
+<li>观察值与插补值的分布、相关性和时间趋势是否一致；</li>
+<li>不确定性是否随信息减少而变宽；</li>
+<li>主分析与完整病例、替代先验/似然及MNAR情景是否一致；</li>
+<li>不要只报告“进行了多重插补”，而不说明模型和假设。</li>
+</ul>
+<hr>
+<h2>8. 可直接套用的医学研究“方法—结果—讨论”总模板</h2>
+<h3>统计学方法</h3>
+<blockquote>
+<p>根据结局类型采用贝叶斯[线性/Logistic/Poisson或负二项]层次回归。患者嵌套于医院，并根据研究设计纳入年份/随访时间层级；计数结局以[患者日/导管日]的自然对数作为offset。固定效应采用[具体先验]，层次标准差采用[具体半正态或半t先验]，先验尺度依据[临床知识/历史研究/弱信息原则]确定并进行先验预测检查。缺失数据主分析基于MAR假设，插补模型纳入结局、治疗、全部分析变量、交互项、中心和时间，以及与缺失相关的辅助变量。通过[软件与版本]运行[链数]条MCMC链，每链[迭代]次、预热[次数]次。以 <span class="math-inline">\(\hat R<1.01\)</span>、充分有效样本量、无未解释发散及轨迹图评价收敛；以后验预测检查评价模型拟合。主要报告后验中位数、95%可信区间、效应方向概率及达到预设最小临床重要差异的概率。</p>
+</blockquote>
+<h3>研究结果</h3>
+<blockquote>
+<p>共纳入[患者数]名患者、[中心数]家中心；主要结局发生[事件数]例。[变量]缺失[比例]，其中[描述缺失层级和原因]。调整后主要效应为[效应量]（95%可信区间[范围]），效应优于无效值的后验概率为[数值]，达到临床意义阈值的概率为[数值]。中心间标准差为[数值]；纳入新中心异质性后的预测区间为[范围]。所有主要参数 <span class="math-inline">\(\hat R\)</span> 为[范围]，未发现[或说明]发散。后验预测能够/不能重现[关键数据特征]。在替代先验、替代似然、完整病例及MNAR敏感性分析中，主要结论[稳定/不稳定及变化范围]。</p>
+</blockquote>
+<h3>讨论与边界</h3>
+<blockquote>
+<p>结果表明[统计结论]，但达到临床重要差异的概率为[数值]，因此[临床解释]。中心/时期异质性提示结论推广到新环境时存在额外不确定性。分析依赖于[模型形式、先验、MAR或代理暴露]假设；尤其是未测量混杂及MNAR机制不能由现有数据排除。敏感性分析显示[稳健性结论]。因此本研究支持[谨慎结论]，不支持把关联直接解释为因果作用。</p>
+</blockquote>
+<hr>
+<h2>9. 原书复现状态与不可杜撰项</h2>
+<table>
+<thead>
+<tr>
+<th>案例</th>
+<th>原书可核对结果</th>
+<th>本章复现状态</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>总统选举</td>
+<td>511观测、10链、500步后 <span class="math-inline">\(\hat R<1.1\)</span>、1992民主党胜选概率85%、州预测SE 5%–6%</td>
+<td>已核对原文；未取得原始数据，未重新运行模型</td>
+</tr>
+<tr>
+<td>警察盘查</td>
+<td>约17.5万记录、75警区、12子分析、四个主要率比</td>
+<td>已核对原文；原书该节未给完整先验、区间和MCMC设置，未杜撰</td>
+</tr>
+<tr>
+<td>政治意见</td>
+<td>7次CBS民调、3200后分层单元、族群/州及其交互的重要性</td>
+<td>已核对原文；原书该节未给逐州数值及完整诊断，未杜撰</td>
+</tr>
+<tr>
+<td>系列民调</td>
+<td>9机构、51调查、15问题、收入31–37千美元及意识形态时间趋势</td>
+<td>已核对原文；特殊程序与原始数据未获得，未重新运行</td>
+</tr>
+<tr>
+<td>斯洛文尼亚</td>
+<td>n=2074、后验众数0.882、中位数0.883、区间及20链诊断</td>
+<td>已核对原文；提供算法伪代码，未以原始表重新计算</td>
+</tr>
+</tbody></table>
+<p>本章的 Stan/R 代码均为帮助医学迁移的<strong>现代实现框架或伪代码</strong>，不是原书程序的逐字重现。任何正式研究在使用前都应按实际数据结构补齐数据声明、先验依据、生成量、诊断和验证。</p>
+<p class="back"><a href="#top">返回目录 ↑</a></p></section>
+<section class="batch" id="batch-8"><div class="batch-label">第 8 批</div><h1>第8批：稳健、非线性与高级模型</h1>
+<blockquote>
+<p>原书范围：《Bayesian Data Analysis》第3版第17、19、21、22、23章。PDF页码比书内印刷页码大15页，例如 PDF 第456页对应书内第441页。本文中的数据和数值均按原书核对；原书没有报告的数值不作补造。</p>
+</blockquote>
+<h2>这一批解决什么问题</h2>
+<p>前面的标准模型往往假定：误差近似正态、剂量—反应关系有简单形式、所有个体服从同一个规则、数据只来自一个总体。医学数据经常不满足这些条件。本批依次处理：异常值和重尾、实验室非线性校准、群体药代/毒代动力学、复杂时间规律、潜在人群混合，以及未知分布的贝叶斯非参数建模。</p>
+<p>对医学初学者，建议顺序为：稳健模型 → 连续稀释 → 群体毒代动力学 → 高斯过程 → 有限混合 → Dirichlet过程。前两项容易与常规统计衔接，后四项需要层次模型和MCMC基础。</p>
+<hr>
+<h2>案例1：八所学校的稳健再分析</h2>
+<h3>1. 背景与数据</h3>
+<p>八所学校分别估计SAT辅导项目的效果。观测效应及已知标准误为：A 28(15)、B 8(10)、C -3(16)、D 7(11)、E -1(9)、F 1(11)、G 18(10)、H 12(18)。每校效应估计约基于60名学生，因此原书认为观测层正态近似合理；疑问主要在于八个真实学校效应的总体分布是否应当服从正态。</p>
+<p>医学对应场景包括：少量中心的治疗效果、罕见不良事件中心效应、小型研究Meta分析。当某中心效应特别大时，正态层次模型可能把它过度拉向总体均值，也可能让它过度抬高研究间异质性。</p>
+<h3>2. 模型与先验</h3>
+<p>观测层保持不变：</p>
+<p><div class="math-display">\[
+y_j\mid\theta_j\sim N(\theta_j,\sigma_j^2).
+\]</div></p>
+<p>把原来的总体模型 <span class="math-inline">\(\theta_j\sim N(\mu,\tau^2)\)</span> 换为重尾模型：</p>
+<p><div class="math-display">\[
+\theta_j\mid\mu,\tau,\nu\sim t_\nu(\mu,\tau^2),\qquad p(\mu,\tau\mid\nu)\propto1.
+\]</div></p>
+<p>原书的主要稳健分析固定 <span class="math-inline">\(\nu=4\)</span>。Student-t可表示为不同方差正态分布的混合：极端学校可获得较大的潜在方差，因此不会像正态模型那样强烈影响其他学校，也不会被同等程度地收缩。t分布不是“自动删除异常值”；异常记录仍应核查。</p>
+<h3>3. 实现框架与诊断</h3>
+<p>原书使用混合表示进行Gibbs抽样，也用正态模型的5000个后验抽样做重要性重抽样，从中抽500个近似t模型后验。重要性权重的长尾提示该近似不适合高精度推断；现代实践应直接用Stan/HMC拟合。</p>
+<p>原书t4分析使用5条链、每条1000次，保留后半段，共2500个后验抽样。建议现代实现同时报告 <span class="math-inline">\(\hat R\)</span>、有效样本量、发散、轨迹图，并比较正态、t4及估计 <span class="math-inline">\(\nu\)</span> 的模型。若估计 <span class="math-inline">\(\nu\)</span>，小样本下先验会很重要，应检查不同先验。</p>
+<h3>4. 原书结果</h3>
+<table>
+<thead>
+<tr>
+<th>学校</th>
+<th align="right">后验中位数</th>
+<th align="right">95%可信区间</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A</td>
+<td align="right">11</td>
+<td align="right">-2至34</td>
+</tr>
+<tr>
+<td>B</td>
+<td align="right">8</td>
+<td align="right">-5至21</td>
+</tr>
+<tr>
+<td>C</td>
+<td align="right">7</td>
+<td align="right">-14至21</td>
+</tr>
+<tr>
+<td>D</td>
+<td align="right">8</td>
+<td align="right">-6至21</td>
+</tr>
+<tr>
+<td>E</td>
+<td align="right">6</td>
+<td align="right">-9至17</td>
+</tr>
+<tr>
+<td>F</td>
+<td align="right">7</td>
+<td align="right">-9至19</td>
+</tr>
+<tr>
+<td>G</td>
+<td align="right">10</td>
+<td align="right">-1至26</td>
+</tr>
+<tr>
+<td>H</td>
+<td align="right">8</td>
+<td align="right">-8至26</td>
+</tr>
+</tbody></table>
+<p>与正态层次模型几乎相同，仅A等较极端学校略少收缩。原书又令 <span class="math-inline">\(\nu=1,2,3,5,10,30,\infty\)</span>，各校后验均值和标准差没有系统性变化，说明本例结论对总体正态假设不敏感。原书还给 <span class="math-inline">\(1/\nu\in[0,1]\)</span> 均匀先验；这是从正态到Cauchy的敏感性示范，而非普遍推荐。</p>
+<h3>5. 医学迁移与结果解读</h3>
+<p>医学上不要把t模型理解为“发现了异常中心”。它表达的是：研究者预先允许偶尔存在远离总体的真实中心效应。若t模型与正态模型结论相近，可说结论对总体尾部假设稳健；若差异很大，则应调查中心特征、数据错误和模型遗漏，而非机械选择更有利的模型。</p>
+<h3>6. 论文写法示例</h3>
+<p><strong>方法段：</strong>“主要分析采用正态层次模型估计中心特异性治疗效应。为评价中心效应总体分布假设的影响，采用自由度为4的Student-t总体分布进行稳健性分析，观测层标准误保持不变。报告中心效应的后验中位数和95%可信区间，并比较不同自由度设定下的结果。”</p>
+<p><strong>结果段：</strong>“Student-t稳健模型下，各中心效应的后验中位数为6–11分。A中心效应的后验中位数为11分（95%可信区间-2至34分）。与正态层次模型相比，极端中心的收缩略弱，但各中心推断在实际意义上基本一致；在自由度1、2、3、5、10、30及正态极限下未见系统性变化。”</p>
+<h3>7. 敏感性与局限</h3>
+<ul>
+<li>比较t分布用于观测误差还是中心效应总体分布，两者回答不同问题。</li>
+<li>比较固定 <span class="math-inline">\(\nu=4\)</span> 与估计 <span class="math-inline">\(\nu\)</span>，并核查尺度先验。</li>
+<li>八个单位不足以精确识别尾部形状；“未见敏感”不是证明总体一定正态。</li>
+<li>t1和t2分别没有有限均值/方差或方差，应避免把 <span class="math-inline">\(\tau\)</span> 直接称为总体标准差。</li>
+</ul>
+<hr>
+<h2>案例2：连续稀释测定——低于检测限并不等于没有信息</h2>
+<h3>1. 背景与数据</h3>
+<p>案例来自哮喘患者家庭蟑螂过敏原测定。一个96孔板：前2列为已知标准品及其稀释，后10列为10个未知样本；每种条件有重复测量。标准品原始浓度0.64，依次稀释至1/64，并有零浓度孔。未知样本按1、1/3、1/9、1/27稀释。</p>
+<p>传统软件先拟合校准曲线，再逐孔反演浓度；低读数被标记为“低于检测限”。例如未知样本8的8个读数全部被标星，但读数从原液到1/3、1/9有一致下降，仍含有浓度信息。未知样本9只有4个读数高于检测限，传统估计为0.025。</p>
+<h3>2. 非线性模型</h3>
+<p>四参数校准曲线为：</p>
+<p><div class="math-display">\[
+g(x,\beta)=\beta_1+\frac{\beta_2}{1+(x/\beta_3)^{-\beta_4}}.
+\]</div></p>
+<p>其中 <span class="math-inline">\(\beta_1\)</span> 是零浓度背景，<span class="math-inline">\(\beta_2\)</span> 是达到饱和后相对背景的增量，<span class="math-inline">\(\beta_3\)</span> 是曲线转折位置，<span class="math-inline">\(\beta_4\)</span> 控制饱和速度。测量误差允许随均值增大：</p>
+<p><div class="math-display">\[
+y_i\sim N\!\left(g(x_i,\beta),\left[\frac{g(x_i,\beta)}{30}\right]^{2\alpha}\sigma_y^2\right),\quad0\le\alpha\le1.
+\]</div></p>
+<p><span class="math-inline">\(\alpha=0\)</span> 对应原尺度同方差，<span class="math-inline">\(\alpha\approx1\)</span> 近似对数尺度同方差。标准品初始配制误差在对数尺度建模，标准差固定为2%；进一步串联稀释误差在本实验中被认为很小而忽略。</p>
+<h3>3. 先验与参数化</h3>
+<p>原书采用 <span class="math-inline">\(p(\log\beta_k)\propto1\)</span>、<span class="math-inline">\(p(\log\theta_j)\propto1\)</span>、<span class="math-inline">\(\sigma_y\sim U(0,\infty)\)</span>、<span class="math-inline">\(\alpha\sim U(0,1)\)</span>。这是书中的历史做法；现代分析宜使用有实际量纲的弱信息先验并进行先验预测检查，避免不适定或过宽先验。</p>
+<p>原书用 <span class="math-inline">\(\log\gamma_j=\log(\theta_j/\beta_3)\)</span> 代替 <span class="math-inline">\(\log\theta_j\)</span>，减弱未知浓度与转折参数 <span class="math-inline">\(\beta_3\)</span> 的强后验相关。</p>
+<h3>4. 实现和诊断</h3>
+<p>原书用Bugs拟合：2条链各50,000次，每20次保留一次，所有参数 <span class="math-inline">\(\hat R<1.1\)</span>。合理初值和对数参数化对收敛很重要。现代Stan实现还应检查有效样本量、发散、能量诊断，并作：</p>
+<ul>
+<li>标准品和未知样本的拟合曲线；</li>
+<li>标准化残差对预测均值图；</li>
+<li>模拟重复孔的后验预测检查；</li>
+<li>检测限附近的覆盖率与校准；</li>
+<li>是否需要显式加入串联稀释误差、板间随机效应和零浓度混合成分。</li>
+</ul>
+<h3>5. 原书结果</h3>
+<p>校准曲线参数的后验中位数（50%区间）为：</p>
+<ul>
+<li><span class="math-inline">\(\beta_1=14.7\,[14.5,14.9]\)</span>；</li>
+<li><span class="math-inline">\(\beta_2=99.7\,[96.8,102.9]\)</span>；</li>
+<li><span class="math-inline">\(\beta_3=0.054\,[0.051,0.058]\)</span>；</li>
+<li><span class="math-inline">\(\beta_4=1.34\,[1.30,1.38]\)</span>；</li>
+<li><span class="math-inline">\(\sigma_y=2.2\,[2.1,2.3]\)</span>，<span class="math-inline">\(\alpha=0.97\,[0.94,0.99]\)</span>。</li>
+</ul>
+<p>模型为全部10个未知样本给出后验浓度，包括传统软件无法报告的未知样本8。残差图未显示重大拟合问题。原书称贝叶斯估计与传统估计总体相近，但将数据分半后，两半结果的一致性更强；作者同时明确提醒，这一比较只基于单块板，不能作过强结论。</p>
+<h3>6. 医学迁移</h3>
+<p>适用于ELISA、抗体滴度、病毒载量、细胞因子和其他非线性校准实验。关键不是把“低于检测限”简单替换成检测限一半，而是联合使用标准曲线、所有重复孔、稀释结构和测量误差传播不确定性。若仪器只输出“&lt;LOD”而没有原始信号，需使用删失模型，不能套用本案例的完整读数模型。</p>
+<h3>7. 论文写法示例</h3>
+<p><strong>方法段：</strong>“标准品和未知样本的全部光密度读数采用四参数非线性校准模型联合分析。测量标准差允许随期望读数按幂函数变化；初始稀释误差在对数尺度建模。未知浓度在对数尺度估计，低于常规检测阈值的原始读数未被删除。”</p>
+<p><strong>结果段：</strong>“估计的背景读数为14.7（50%可信区间14.5–14.9），转折浓度为0.054（0.051–0.058）。误差幂参数为0.97（0.94–0.99），提示测量变异接近对数尺度同方差。模型为全部10个未知样本获得浓度后验分布，包括所有读数均被传统程序标记为低于检测限的样本8。标准化残差未显示明显系统性失拟。”</p>
+<h3>8. 敏感性与局限</h3>
+<ul>
+<li>比较同方差、幂方差和对数正态误差。</li>
+<li>加入串联稀释误差、板间/批次效应；若有多板，不应当作独立单板处理。</li>
+<li>比较零浓度点质量、检测限定义和可能的零膨胀/点质量模型。</li>
+<li>本例没有提供10个未知浓度的数值表，不能从图中杜撰精确值。</li>
+</ul>
+<hr>
+<h2>案例3：群体毒代动力学——从6名志愿者到人群暴露风险</h2>
+<h3>1. 背景、样本与科学问题</h3>
+<p>四氯乙烯（PERC）在动物中致癌，也被认为可能对人致癌。风险取决于吸入后在肝脏代谢的比例，而不是仅取决于吸入浓度。实验纳入6名年轻白人男性；每人在2个暴露水平重复实验，暴露4小时，随后168小时内测量呼出气和血液PERC浓度。</p>
+<p>目标是估计：不同空气暴露浓度下代谢比例；个体间差异；新个体所在人群的预测分布。</p>
+<h3>2. 生理非线性层次模型</h3>
+<p>生理模型包括良好灌流组织、低灌流组织、脂肪和肝脏四个区室，由一阶微分方程描述。每名受试者有15个生理参数，含器官容积、血流、分配系数和肝代谢参数。给定个体参数、暴露水平和时间，数值求解ODE得到血液与呼出气期望浓度 <span class="math-inline">\(g_m(\theta_k,E_j,t)\)</span>。</p>
+<p>观测在对数尺度采用独立正态误差，血液和呼出气分别有误差标准差 <span class="math-inline">\(\sigma_1,\sigma_2\)</span>。个体参数经变换为 <span class="math-inline">\(\psi_{kl}\)</span>，保证血流比例和器官容积满足和约束，并使其总体近似正态：</p>
+<p><div class="math-display">\[
+\psi_{kl}\sim N(\mu_l,\tau_l^2)\quad\text{（截断于总体均值±3个标准差）}.
+\]</div></p>
+<p>总体均值与个体差异采用信息先验：</p>
+<p><div class="math-display">\[
+\mu_l\sim N(M_l,S_l^2),\qquad
+\tau_l^2\sim \text{Inv-}\chi^2(\nu_l,\tau_{0l}^2),
+\]</div></p>
+<p>通常 <span class="math-inline">\(\nu_l=2\)</span>，表示对群体异质性高度不确定。信息来自人体研究和动物异速缩放。必须区分“对总体平均参数的不确定性”与“人群真实个体差异”。例如肝重占瘦体重比例的几何均值先验为0.033；而Michaelis–Menten参数中心约0.7，但总体均值可上下相差很大。</p>
+<h3>3. 实现与计算诊断</h3>
+<p>原书使用Gibbs加Metropolis：依次更新测量误差、总体方差、总体均值及每名受试者15维参数向量。ODE求解最耗时，因此一次更新一人的整组参数。5条独立链各50,000次，每10次保留一次；随机从先验生成初值，接受率调至约0.23。</p>
+<p>现代实现建议使用Stan的ODE求解器和HMC，并检查：</p>
+<ul>
+<li>所有链的 <span class="math-inline">\(\hat R\)</span>、bulk/tail ESS、发散与能量；</li>
+<li>参数是否堆积在生理截断边界；若是，表示先验与数据/结构模型冲突；</li>
+<li>15个参数之间的后验相关与可识别性；</li>
+<li>ODE数值容差敏感性；</li>
+<li>血液和呼出气残差及时间自相关；</li>
+<li>留出暴露实验的外部预测。</li>
+</ul>
+<h3>4. 原书结果</h3>
+<ul>
+<li>高暴露50 ppm时，人群代谢比例95%区间为0.5%–4.1%。</li>
+<li>低暴露0.001 ppm时，人群代谢比例95%区间为15%–58%。</li>
+<li>6名个体存在明显差异，例如受试者A与E约相差2倍。</li>
+<li>低暴露时代谢比例近似恒定；1 ppm以上开始饱和，约10 ppm时接近完全饱和；更高浓度下单位时间代谢量达到上限，因此“代谢比例”随暴露升高而下降。</li>
+<li>相对预测误差多数在0.8–1.25。外部实验中，模型总体预测合理，但暴露开始前15分钟拟合不佳，因为模型假定各区室瞬时达到平衡。</li>
+</ul>
+<p>注意：这里的区间包含参数不确定性与真实个体间差异，是人群预测区间语境，不应误称为6名样本平均值的可信区间。</p>
+<h3>5. 医学迁移</h3>
+<p>该框架适用于群体PK/PD、药物浓度—时间、器官分布、暴露风险和个体化给药。它把“机制模型”和“统计误差模型”连接起来。信息先验在只有6人的情况下不可避免，但结论同时依赖先验、ODE结构和受试人群代表性。</p>
+<h3>6. 论文写法示例</h3>
+<p><strong>方法段：</strong>“采用四区室生理毒代动力学模型描述PERC在呼吸、血液和组织间的转运及肝代谢。每名受试者设置15个生理参数，并通过对数/比例变换满足生理约束。个体参数采用层次总体分布，分别刻画总体均值不确定性和个体间变异；血液与呼出气浓度在对数尺度设置独立测量误差。通过后验抽样将参数不确定性传播至预设暴露场景下的代谢比例。”</p>
+<p><strong>结果段：</strong>“模型估计在50 ppm暴露时，人群PERC代谢比例的95%预测区间为0.5%–4.1%；在0.001 ppm时为15%–58%。代谢过程在约1 ppm以上开始饱和，并在约10 ppm接近完全饱和。外部验证总体支持模型预测，但暴露初始15分钟存在系统性偏差。”</p>
+<h3>7. 敏感性与局限</h3>
+<ul>
+<li>改变生理参数信息先验及总体方差先验；做prior-to-posterior对比。</li>
+<li>比较区室结构、相关随机效应、误差相关和重尾误差。</li>
+<li>检查ODE容差、时间点删除和暴露水平留出预测。</li>
+<li>仅6名同质男性、2个暴露水平；不能直接外推到女性、儿童、老人或不同种族。</li>
+<li>预测到0.001 ppm远离实验暴露条件，属于强模型依赖外推，可信区间可能不能涵盖结构不确定性。</li>
+</ul>
+<hr>
+<h2>案例4：生日与出生日期——加性高斯过程分解复杂时间规律</h2>
+<h3>1. 背景与数据</h3>
+<p>数据为美国1969–1988年每天全部出生记录，约 <span class="math-inline">\(20\times365.25\)</span> 个日观测。研究不只问情人节是否多、万圣节是否少，还要分解长期趋势、短期相关变化、每周规律、年度季节性和特殊日期效应。每日出生数先标准化为均值0、标准差1。</p>
+<h3>2. 模型</h3>
+<p>高斯过程（GP）可理解为“对整条未知平滑曲线设先验”。初始模型将标准化出生数写成多个相加成分：</p>
+<p><div class="math-display">\[
+y(t)=f_{长期}(t)+f_{短期}(t)+f_{每周}(t)+f_{年度}(t)+f_{特殊日}(t)+\epsilon_t.
+\]</div></p>
+<p>长期和短期趋势用不同长度尺度的平方指数核；每周效应用7天周期核乘时间衰减核，使周规律可随年份改变；年度季节用365.25天周期核乘时间衰减核；特殊日期用指示变量并允许周末交互；残差为独立正态。</p>
+<p>改进模型增加：工作日与周末各自的“年内日期”周期GP、日期不固定节日、极短时间尺度GP，并改进闰日对齐。这样能识别预先没有点名的特殊日期，也能显示节日前后“挪动分娩”的波纹。</p>
+<p>时间尺度使用弱信息log-t先验以改善可识别性，其他超参数用log-uniform先验。原书采用边际后验众数；CCD积分图形几乎相同，而完整MCMC对约7305个日观测过慢。</p>
+<h3>3. 结果与检查</h3>
+<p>模型分离出：长期变化、较快非周期变化、随年份改变的每周效应、年度季节性及特殊日期效应。周末出生较少，日期效应可由择期剖宫产和引产解释；每周规律随时间变强。改进模型的逐点留一交叉验证对数预测密度从2074提高到2477，显示预测性能明显改善。原书仍指出改进模型并不完美，例如未显式约束相邻日期的正负“挪动效应”总体抵消。</p>
+<h3>4. GP实现与诊断</h3>
+<p>医学时间序列可将高斯似然换为Poisson/负二项似然，把GP放在线性预测器上。诊断重点为：</p>
+<ul>
+<li>长度尺度与振幅的先验预测；</li>
+<li>成分之间是否互相争夺同一趋势，导致不可识别；</li>
+<li>残差自相关、季节覆盖、特殊日期后验预测；</li>
+<li>按时间块而非随机拆分的外部预测验证；</li>
+<li>对大样本采用稀疏GP、状态空间或基函数近似，并验证近似误差。</li>
+</ul>
+<h3>5. 医学迁移与外推限制</h3>
+<p>适用于每日就诊量、感染季节性、死亡数、月经/生育规律、连续生理信号等。GP在有数据的区间内插值灵活，但区间外预测会迅速回归其均值函数，且结果强依赖核函数与长度尺度。它不能自动知道政策变化、疫情暴发或新诊疗流程，因此远期外推必须给出明确场景或结构性协变量。时间相关数据不能随机交叉验证，否则会泄漏邻近时间信息。</p>
+<h3>6. 论文写法示例</h3>
+<p><strong>方法段：</strong>“采用加性高斯过程分解每日结局的长期趋势、短期相关波动、周周期、年周期及特殊日期效应。周期核与平方指数核的乘积允许周期模式随时间缓慢改变。超参数通过边际后验估计，并以按时间留出预测评价模型。”</p>
+<p><strong>结果段：</strong>“模型显示显著的周周期和年度季节性，且周末水平较低、周规律随年份增强。加入逐日年内效应、浮动节日及极短期相关成分后，留一交叉验证对数预测密度由2074提高至2477。该改进主要体现在特殊日期前后局部波动的拟合。”</p>
+<h3>7. 敏感性与局限</h3>
+<ul>
+<li>比较核函数、均值函数、时间尺度先验与误差分布。</li>
+<li>用滚动时间窗或未来整段验证，不只报告训练期拟合。</li>
+<li>区分点态可信带与整条曲线同时可信带。</li>
+<li>观测性时间模式不能直接解释为择期分娩造成的因果效应。</li>
+</ul>
+<hr>
+<h2>案例5：精神分裂症反应时间——有限混合模型与模型扩展</h2>
+<h3>1. 背景与样本</h3>
+<p>研究含17人：11名非精神分裂症者、6名精神分裂症者；每人测量30次反应时间，共510次。分析使用毫秒反应时间的对数。科学假设是精神分裂症者既可能存在整体运动反射变慢，也可能偶发注意力中断，形成延迟反应成分。</p>
+<h3>2. 两成分层次混合模型</h3>
+<p>非精神分裂症者的反应来自一个正态成分；精神分裂症者每次试验以概率 <span class="math-inline">\(\lambda\)</span> 延迟：</p>
+<p><div class="math-display">\[
+y_{ij}\sim N(\alpha_j+\tau z_{ij},\sigma_y^2),\quad
+z_{ij}\sim\text{Bernoulli}(\lambda S_j),
+\]</div></p>
+<p><div class="math-display">\[
+\alpha_j\sim N(\mu+\beta S_j,\sigma_\alpha^2).
+\]</div></p>
+<p><span class="math-inline">\(\beta\)</span> 表示无注意中断时两组平均对数反应差；<span class="math-inline">\(\lambda\)</span> 是精神分裂症者一次反应进入延迟成分的概率；<span class="math-inline">\(\tau>0\)</span> 是对数尺度延迟大小。原书采用联合均匀先验，限制 <span class="math-inline">\(\lambda\in[0.001,0.999]\)</span> 和 <span class="math-inline">\(\tau>0\)</span> 以识别模型。现代实践应给尺度和位移设置适当先验；否则所有 <span class="math-inline">\(z=0\)</span> 时 <span class="math-inline">\(\tau\)</span> 无信息，原书模型严格说存在不适定点。</p>
+<h3>3. 实现与诊断</h3>
+<p>原书先从100个分散初值运行ECM各100步，发现一个主要众数和两个近退化小众数；小众数相对后验密度低于 <span class="math-inline">\(e^{-20}\)</span>。随后用主要众数附近的多元t4近似和重要性重抽样生成10个MCMC初值。</p>
+<p>Gibbs抽样交替更新潜在延迟标记、个人基线、混合概率、延迟量、组差和方差。10条链各200次后，各标量 <span class="math-inline">\(\hat R<1.1\)</span>；使用每条后半段共1000次抽样报告区间。今天应使用更多有效样本，并监测潜在多峰、标签切换、成分占用数和后验预测。</p>
+<h3>4. 原模型结果</h3>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th align="right">后验中位数</th>
+<th align="right">95%可信区间</th>
+<th>解释</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><span class="math-inline">\(\lambda\)</span></td>
+<td align="right">0.12</td>
+<td align="right">0.07–0.18</td>
+<td>每次反应处于延迟成分的概率</td>
+</tr>
+<tr>
+<td><span class="math-inline">\(\tau\)</span></td>
+<td align="right">0.85</td>
+<td align="right">0.74–0.96</td>
+<td>对数尺度注意延迟</td>
+</tr>
+<tr>
+<td><span class="math-inline">\(\beta\)</span></td>
+<td align="right">0.32</td>
+<td align="right">0.17–0.48</td>
+<td>无延迟成分时组间对数反应差</td>
+</tr>
+</tbody></table>
+<p>换回原尺度，精神分裂症组基线反应时间倍数 <span class="math-inline">\(e^\beta\)</span> 的95%区间为1.18–1.62；注意中断时额外延迟倍数 <span class="math-inline">\(e^\tau\)</span> 为2.10–2.61。</p>
+<p>但是模型检查失败：6名精神分裂症者个人内标准差的最小值太小、最大值太大，后验预测p值分别为0.000和1.000，表示共同方差、人人都有同类延迟的模型无法解释个体间方差差异。</p>
+<h3>5. 扩展模型与结果</h3>
+<p>扩展模型加入：<span class="math-inline">\(\omega\)</span>，精神分裂症个体“容易发生注意延迟”的概率；以及延迟成分独立方差 <span class="math-inline">\(\sigma_{y2}^2\)</span>。10条链各500次，弃前半后得到2500次抽样，所有参数 <span class="math-inline">\(\hat R<1.1\)</span>。</p>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th align="right">后验中位数</th>
+<th align="right">95%可信区间</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><span class="math-inline">\(\lambda\)</span></td>
+<td align="right">0.64</td>
+<td align="right">0.46–0.88</td>
+</tr>
+<tr>
+<td><span class="math-inline">\(\tau\)</span></td>
+<td align="right">0.42</td>
+<td align="right">0.21–0.60</td>
+</tr>
+<tr>
+<td><span class="math-inline">\(\beta\)</span></td>
+<td align="right">0.24</td>
+<td align="right">0.07–0.43</td>
+</tr>
+<tr>
+<td><span class="math-inline">\(\omega\)</span></td>
+<td align="right">0.56</td>
+<td align="right">0.24–0.84</td>
+</tr>
+</tbody></table>
+<p>含义随模型改变：较少一部分患者倾向出现延迟，但对这些患者，更多反应落入延迟成分，单次延迟幅度较小。相同后验预测检查的p值改善为0.97和0.05，失拟幅度大幅下降但仍不完美。</p>
+<h3>6. 标签交换与成分数不确定性</h3>
+<p>一般混合模型中，交换“成分1/2”标签不会改变似然，导致成分特异参数后验多峰。按均值排序可用于某些简单模型，但复杂模型中会改变先验和解释。应优先检查标签不变的量，例如整体预测密度、每人的延迟概率、临床预先定义的“较慢成分”。若成分数未知，必须传播成分数不确定性，不能先看直方图选两类再把分类当真值。</p>
+<h3>7. 医学迁移与论文写法</h3>
+<p>适用于反应者/非反应者、潜在疾病轨迹、双峰生物标志物和间歇性症状。但“统计成分”只是用来逼近分布的潜在机制，不自动等于真实生物亚型。</p>
+<p><strong>方法段：</strong>“对数反应时间采用个体随机截距的两成分正态混合模型。精神分裂症组每次测量可来自基线或延迟成分；组间基线差、延迟概率和延迟幅度均由后验分布估计。通过个体内标准差极值的后验预测分布检查模型，并在扩展模型中允许患者级延迟易感性和成分特异方差。”</p>
+<p><strong>结果段：</strong>“初始模型估计延迟概率为0.12（95%可信区间0.07–0.18），延迟倍数为2.10–2.61，精神分裂症组基线反应时间为对照组的1.18–1.62倍。然而，个体内变异极值的后验预测p值为0.000和1.000，提示明显失拟。扩展模型下患者延迟易感概率中位数为0.56（0.24–0.84），模型检查改善但仍显示残余失拟。”</p>
+<h3>8. 局限</h3>
+<ul>
+<li>仅6名患者，潜在人群结构高度不确定。</li>
+<li>每人30次不能弥补受试者数太少；推断单位仍是人。</li>
+<li>混合参数对先验、成分方差和分布族敏感。</li>
+<li>后验分类概率不可作为无误差诊断标签用于下一步普通回归。</li>
+</ul>
+<hr>
+<h2>案例6：Dirichlet过程及贝叶斯非参数案例</h2>
+<h3>1. 它“非参数”在哪里</h3>
+<p>Dirichlet过程（DP）是对未知概率分布 <span class="math-inline">\(P\)</span> 的先验：</p>
+<p><div class="math-display">\[
+P\sim DP(\alpha P_0).
+\]</div></p>
+<p><span class="math-inline">\(P_0\)</span> 是基准分布，<span class="math-inline">\(\alpha\)</span> 是集中参数；<span class="math-inline">\(\alpha\)</span> 越大，<span class="math-inline">\(P\)</span> 越靠近 <span class="math-inline">\(P_0\)</span>。DP抽样本身是离散的，连续数据常用Dirichlet过程混合（DPM）：</p>
+<p><div class="math-display">\[
+y_i\sim K(\theta_i),\quad \theta_i\sim P,\quad P\sim DP(\alpha P_0).
+\]</div></p>
+<p>它允许有效成分数量随数据增加，而不是说模型“没有参数”。截断stick-breaking、基准分布和集中参数仍需选择，且会影响结果。</p>
+<h3>2. 原书案例性内容</h3>
+<p><strong>贝叶斯直方图演示。</strong> 原书从混合分布 <span class="math-inline">\(0.75Beta(1,5)+0.25Beta(20,2)\)</span> 模拟100个值，以10个等宽区间演示Dirichlet先验直方图。它能近似真实密度，但对分箱数和位置敏感，且Dirichlet先验不会自动平滑相邻箱。</p>
+<p><strong>妊娠小鼠着床数。</strong> 原书比较对照组着床数直方图与DP/DPM估计，并展示 <span class="math-inline">\(\alpha=1,5\)</span> 及样本量仅10时的差异。直接DP会在观测整数处产生尖峰；Poisson-DPM只能产生相对Poisson的过度离散，而本毒理数据呈现不足离散，因此拟合差。原书改用“潜在连续正态后取整”的核，说明灵活模型仍必须匹配数据机制。</p>
+<p><strong>基因毒性有序组比较。</strong> 不同H2O2剂量×DNA修复时间组的Olive tail moment分布，用受顺序限制的依赖DP高斯位置混合。结果支持0、5、20 μmol剂量间DNA损伤增加，进一步提高剂量的证据较不清楚；暴露组修复60分钟后损伤分布明确下降，再增加30分钟未见显著改变。模型能在相邻组分布相似时自适应借力。</p>
+<p><strong>葡萄糖耐量。</strong> 结局为2小时血糖，预测变量含胰岛素敏感性、年龄、腰臀比、BMI及舒张/收缩压。条件密度显示：胰岛素敏感性提高时高血糖右尾消失；年龄增加，尤其胰岛素敏感性低者，右尾更重。书中200 mg/dl对应标准化图上的参考线0.2。该例强调预测整个条件分布，而非只预测均值。</p>
+<h3>3. 实现框架与诊断</h3>
+<p>DPM常用Chinese restaurant、截断stick-breaking或slice sampler。原书给出blocked Gibbs：更新个体成分、stick权重和成分参数。实践中应报告：</p>
+<ul>
+<li>截断上限及剩余stick质量；</li>
+<li>占用成分数和聚类分配的不确定性；</li>
+<li><span class="math-inline">\(\alpha\)</span> 与 <span class="math-inline">\(P_0\)</span> 的先验敏感性；</li>
+<li>后验预测密度、尾部、零值和离散度；</li>
+<li>多链对标签不变量的收敛，而非只盯某编号成分；</li>
+<li>与合理参数模型的样本外预测比较。</li>
+</ul>
+<h3>4. 医学解释的关键警告</h3>
+<p>DP/DPM形成的“簇”不等于真实疾病亚型。簇数会随样本量、核带宽、集中参数和建模尺度改变；一个偏态总体可能被多个正态成分逼近，而一个真实亚型也可能需要多个成分描述。只有结合外部生物标志物、可重复性、临床结局和独立队列验证，才可能把统计聚类提升为疾病亚型证据。</p>
+<h3>5. 论文写法示例</h3>
+<p><strong>方法段：</strong>“为避免预先规定结局分布形状，采用Dirichlet过程混合模型估计条件分布。基准分布控制成分参数的先验位置和尺度，集中参数控制新成分产生倾向。通过截断stick-breaking MCMC拟合，并检查截断剩余质量、占用成分数、后验预测拟合及集中参数敏感性。聚类仅作为分布建模工具，不预先解释为生物学亚型。”</p>
+<p><strong>结果段：</strong>“模型显示结局分布随暴露/协变量变化的不仅是中心位置，还包括尾部形状。后验预测能够再现实测分布的主要峰形和尾部；不同集中参数设定下总体密度结论基本一致，而占用成分数和个体分配存在较大不确定性。因此结果按预测密度和组间分布概率报告，不将单次聚类标签解释为确定疾病亚型。”</p>
+<h3>6. 敏感性与局限</h3>
+<ul>
+<li>比较 <span class="math-inline">\(\alpha\)</span> 固定值与超先验、不同 <span class="math-inline">\(P_0\)</span>、核函数及截断上限。</li>
+<li>离散数据检查过度/不足离散、零膨胀；Poisson混合不能解决不足离散。</li>
+<li>比较参数模型、有限混合和DPM的留出预测，而非只比较训练拟合。</li>
+<li>复杂模型不能补救小样本、选择偏倚、测量错误或因果混杂。</li>
+</ul>
+<hr>
+<h2>六类方法的医学选择表</h2>
+<table>
+<thead>
+<tr>
+<th>研究问题</th>
+<th>首选思路</th>
+<th>主要输出</th>
+<th>最容易犯的错</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>异常中心是否改变总体结论</td>
+<td>Student-t层次模型</td>
+<td>稳健中心效应、敏感性比较</td>
+<td>把t模型等同于删除异常值</td>
+</tr>
+<tr>
+<td>标准曲线和低浓度定量</td>
+<td>非线性校准+误差传播</td>
+<td>浓度后验、检测限附近概率</td>
+<td>用LOD/2替代所有低值</td>
+</tr>
+<tr>
+<td>浓度—时间及人群差异</td>
+<td>ODE非线性层次模型</td>
+<td>个体/人群PK参数与预测</td>
+<td>把结构模型外推当作直接观测</td>
+</tr>
+<tr>
+<td>非线性时间趋势</td>
+<td>加性GP</td>
+<td>曲线、周期、预测分布</td>
+<td>随机拆分时间数据；无约束远期外推</td>
+</tr>
+<tr>
+<td>数据可能来自潜在机制混合</td>
+<td>有限混合模型</td>
+<td>成分概率、整体预测密度</td>
+<td>标签交换；把成分当确定亚型</td>
+</tr>
+<tr>
+<td>分布形状未知且需灵活估计</td>
+<td>DP/DPM</td>
+<td>条件密度、尾部、分布比较</td>
+<td>把聚类数当真实疾病亚型数</td>
+</tr>
+</tbody></table>
+<h2>医学研究最终报告清单</h2>
+<h3>方法部分必须交代</h3>
+<ol>
+<li>分析单位、重复测量/中心/个体层次结构。</li>
+<li>数据分布、非线性函数、链接函数或ODE结构。</li>
+<li>所有先验的量纲、来源及先验预测合理性。</li>
+<li>参数约束、变换和可识别性处理。</li>
+<li>MCMC链数、迭代、预热、软件、求解器容差及收敛标准。</li>
+<li>主要估计量及临床意义阈值在建模前如何定义。</li>
+<li>后验预测检查、样本外验证和敏感性分析。</li>
+</ol>
+<h3>结果部分建议顺序</h3>
+<ol>
+<li>先报告原始样本量、组数、重复次数、数据范围和缺失。</li>
+<li>报告效应/参数的后验中位数或均值与95%可信区间。</li>
+<li>报告临床阈值概率或预测区间，而不是只说“有效概率高”。</li>
+<li>层次模型区分参数不确定性与真实个体差异。</li>
+<li>报告模型检查中哪些特征拟合不足，以及扩展模型改善了什么。</li>
+<li>报告先验、分布族、核函数、成分数/截断和结构模型的敏感性。</li>
+<li>对外推、因果解释和潜在亚型作明确限制。</li>
+</ol>
+<h3>一段可复用的综合结果表述</h3>
+<p>“贝叶斯模型的所有关键参数均达到预设计算诊断标准。主要效应的后验中位数为___（95%可信区间___）；达到预设临床意义阈值___的后验概率为___。后验预测能够再现___，但对___仍存在失拟。将正态分布替换为Student-t、改变关键先验及采用替代模型后，主要结论___。由于样本仅来自___且___属于模型外推，结果不应直接推广至___。潜在混合成分/聚类仅用于描述分布异质性，不等同于经验证的疾病亚型。”</p>
+<h2>本批最重要的六句话</h2>
+<ol>
+<li>稳健模型降低异常值影响，但不能代替数据核查。</li>
+<li>低于检测限不一定没有信息，关键看是否保留原始测量信号。</li>
+<li>非线性层次PK模型必须把参数不确定性与真实个体差异分开。</li>
+<li>高斯过程擅长区间内灵活拟合，远期外推高度依赖核与均值结构。</li>
+<li>混合模型必须处理标签交换和成分数不确定性。</li>
+<li>DP聚类是概率分布的表达方式，不是疾病真实亚型的自动发现器。</li>
+</ol>
+<h2>原书定位</h2>
+<ul>
+<li>稳健八校：第17.4节，书内441–444页（PDF 456–459页），表17.1、图17.1–17.2。</li>
+<li>连续稀释：第19.1节，书内471–476页（PDF 486–491页），图19.1–19.5。</li>
+<li>群体毒代动力学：第19.2节，书内477–485页（PDF 492–500页），图19.6–19.10。</li>
+<li>生日与出生日期：第21.2节，书内505–510页（PDF 520–525页），图21.4–21.5。</li>
+<li>精神分裂症反应时间：第22.2节，书内524–532页（PDF 539–547页），表22.1、图22.1–22.3；标签交换见第22.3节。</li>
+<li>Dirichlet过程：第23章，书内545–574页（PDF 560–589页），重点图23.2–23.8。</li>
+</ul>
+<p class="back"><a href="#top">返回目录 ↑</a></p></section>
+</main></body></html>
